@@ -12,7 +12,7 @@ export default function Activities() {
         {fakeActivities.map((a) => (
           <div key={a.id} className="border rounded-lg p-5 shadow-sm bg-white">
             <h3 className="font-medium text-slate-900">{a.title}</h3>
-            <button className="mt-4 inline-flex items-center justify-center rounded-md bg-brand-green px-4 py-2 text-white text-sm font-medium hover:bg-green-600">
+            <button className="mt-4 inline-flex items-center justify-center rounded-md bg-red-600 px-4 py-2 text-white text-sm font-medium hover:bg-red-700">
               Пройти задание
             </button>
           </div>

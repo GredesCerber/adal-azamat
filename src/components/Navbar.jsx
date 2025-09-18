@@ -15,7 +15,7 @@ export default function Navbar() {
 
   const linkClass = ({ isActive }) =>
     `block px-3 py-2 rounded-md text-sm font-medium ${
-      isActive ? 'text-white bg-brand-green' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+      isActive ? 'text-white bg-red-600' : 'text-slate-700 hover:text-white hover:bg-red-700'
     }`
 
   return (
