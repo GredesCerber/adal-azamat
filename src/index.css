@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Базовые стили */
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-white text-slate-900;
+}
+
+a {
+  @apply text-brand-blue hover:underline;
+}
+
+.container-px {
+  @apply px-4 sm:px-6 lg:px-8;
+}
