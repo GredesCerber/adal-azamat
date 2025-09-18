@@ -12,7 +12,7 @@ export default function Tests() {
         {tests.map((t) => (
           <li key={t.id} className="flex items-center justify-between border rounded-md p-4">
             <span className="text-slate-800">{t.title}</span>
-            <button className="inline-flex items-center justify-center rounded-md bg-brand-blue px-4 py-2 text-white text-sm font-medium hover:bg-blue-600">
+            <button className="inline-flex items-center justify-center rounded-md bg-brand-green px-4 py-2 text-white text-sm font-medium hover:bg-green-600">
               Начать
             </button>
           </li>

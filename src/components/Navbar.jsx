@@ -15,15 +15,15 @@ export default function Navbar() {
 
   const linkClass = ({ isActive }) =>
     `block px-3 py-2 rounded-md text-sm font-medium ${
-      isActive ? 'text-white bg-brand-blue' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+      isActive ? 'text-white bg-brand-green' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
     }`
 
   return (
     <header className="bg-white border-b sticky top-0 z-50">
       <nav className="container-px max-w-6xl mx-auto">
         <div className="flex h-16 items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 font-semibold text-brand-blue">
-            <span className="inline-block h-2 w-2 rounded-full bg-brand-blue"></span>
+          <Link to="/" className="flex items-center gap-2 font-semibold text-brand-green">
+            <span className="inline-block h-2 w-2 rounded-full bg-brand-green"></span>
             AdalAzamat
           </Link>
           <div className="hidden md:flex items-center gap-1">

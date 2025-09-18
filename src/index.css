@@ -7,12 +7,13 @@
   color-scheme: light;
 }
 
+
 body {
   @apply bg-white text-slate-900;
 }
 
 a {
-  @apply text-brand-blue hover:underline;
+  @apply text-brand-green hover:underline;
 }
 
 .container-px {
