@@ -6,6 +6,18 @@ export default function Home() {
         Краткое описание программы «Адал азамат» и её ценностей. Минималистичный дизайн,
         удобная навигация и адаптивная верстка для телефона и ПК.
       </p>
+      <div className="mt-8 max-w-3xl">
+        <div className="aspect-w-16 aspect-h-9 w-full">
+          <iframe
+            src="https://www.youtube.com/embed/OMP75TDvYmM"
+            title="YouTube video player"
+            frameBorder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            className="w-full h-72 rounded-lg shadow"
+          ></iframe>
+        </div>
+      </div>
     </section>
   )
 }
