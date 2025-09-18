@@ -17,6 +17,12 @@ export default function Home() {
             className="w-full h-72 rounded-lg shadow"
           ></iframe>
         </div>
+        <blockquote className="mt-6 p-4 border-l-4 border-brand-green bg-green-50 text-green-900 italic rounded-r">
+          <span className="block">Справедливость – как принцип,</span>
+          <span className="block">ответственность – как основа,</span>
+          <span className="block">прогресс – как цель</span>
+          <span className="block mt-2 text-right not-italic font-semibold">К. Токаев</span>
+        </blockquote>
       </div>
     </section>
   )
