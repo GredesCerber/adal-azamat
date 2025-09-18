@@ -42,14 +42,7 @@ export default function About() {
             <li>Локализация (RU/KZ) и доступность (a11y).</li>
           </ul>
         </div>
-        <div className="border rounded-md p-4 bg-slate-50">
-          <h3 className="text-lg font-semibold text-slate-900">Как внести вклад</h3>
-          <ol className="mt-2 list-decimal pl-5 space-y-1">
-            <li>Создайте ветку: feature/имя-задачи.</li>
-            <li>Сделайте изменения и коммит с понятным сообщением.</li>
-            <li>Откройте Pull Request в ветку main для ревью.</li>
-          </ol>
-        </div>
+        {/* Раздел о вкладе скрыт по требованию: не отображаем на сайте. */}
       </div>
     </section>
   )
