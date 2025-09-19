@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 
 const navItems = [
@@ -18,6 +18,24 @@ export default function Navbar() {
       isActive ? 'text-white bg-red-600' : 'text-slate-700 hover:text-white hover:bg-red-700'
     }`
 
+  // Prefetch route chunks on hover to speed up navigation
+  const prefetchMap = useMemo(() => ({
+    '/': () => import('../pages/Home.jsx'),
+    '/values': () => import('../pages/Values.jsx'),
+    '/goals': () => import('../pages/Goals.jsx'),
+    '/activities': () => import('../pages/Activities.jsx'),
+    '/tests': () => import('../pages/Tests.jsx'),
+    '/about': () => import('../pages/About.jsx'),
+  }), [])
+
+  const handlePrefetch = useCallback((to) => {
+    const loader = prefetchMap[to]
+    if (loader) {
+      // Fire and forget
+      loader()
+    }
+  }, [prefetchMap])
+
   return (
     <header className="bg-white border-b sticky top-0 z-50">
       <nav className="container-px max-w-6xl mx-auto">
@@ -28,7 +46,7 @@ export default function Navbar() {
           </Link>
           <div className="hidden md:flex items-center gap-1">
             {navItems.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkClass} onClick={() => setOpen(false)}>
+              <NavLink key={item.to} to={item.to} className={linkClass} onMouseEnter={() => handlePrefetch(item.to)} onFocus={() => handlePrefetch(item.to)} onClick={() => setOpen(false)}>
                 {item.label}
               </NavLink>
             ))}
@@ -46,7 +64,7 @@ export default function Navbar() {
         {open && (
           <div className="md:hidden pb-3">
             {navItems.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkClass} onClick={() => setOpen(false)}>
+              <NavLink key={item.to} to={item.to} className={linkClass} onMouseEnter={() => handlePrefetch(item.to)} onFocus={() => handlePrefetch(item.to)} onClick={() => setOpen(false)}>
                 {item.label}
               </NavLink>
             ))}

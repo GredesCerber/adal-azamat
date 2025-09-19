@@ -8,7 +8,8 @@ export default {
     extend: {
       colors: {
         brand: {
-          green: '#22c55e'
+          green: '#22c55e',
+          blue: '#2563eb',
         }
       }
     },

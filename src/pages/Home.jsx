@@ -9,7 +9,8 @@ export default function Home() {
       <div className="mt-8 max-w-3xl">
         <div className="aspect-w-16 aspect-h-9 w-full">
           <iframe
-            src="https://www.youtube.com/embed/OMP75TDvYmM"
+            loading="lazy"
+            src="https://www.youtube-nocookie.com/embed/OMP75TDvYmM"
             title="YouTube video player"
             frameBorder="0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
