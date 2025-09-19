@@ -1,13 +1,20 @@
+import { useI18n } from '../i18n.jsx'
+import { Link } from 'react-router-dom'
+import { VALUES } from '../data/values.js'
+
 export default function Values() {
+  const { t, lang } = useI18n()
   return (
     <section>
-      <h2 className="text-2xl font-semibold">Ценности</h2>
-      <ul className="mt-4 grid gap-3 list-disc pl-5">
-        {/* Список ключевых ценностей программы */}
-        <li className="marker:text-brand-green">Ценность 1</li>
-        <li className="marker:text-brand-green">Ценность 2</li>
-        <li className="marker:text-brand-green">Ценность 3</li>
-      </ul>
+      <h2 className="text-2xl font-semibold">{t('values.title')}</h2>
+      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {VALUES.map((v) => (
+          <Link key={v.slug} to={`/values/${v.slug}`} className="block border rounded-lg p-4 shadow-sm bg-white hover:shadow">
+            <h3 className="text-lg font-semibold text-slate-900">{v.title[lang]}</h3>
+            <p className="mt-2 text-slate-700">{v.summary[lang]}</p>
+          </Link>
+        ))}
+      </div>
     </section>
   )
 }

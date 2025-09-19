@@ -1,16 +1,18 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
+import { useI18n } from '../i18n.jsx'
 
 const navItems = [
-  { to: '/', label: 'Главная' },
-  { to: '/values', label: 'Ценности' },
-  { to: '/goals', label: 'Цели' },
-  { to: '/activities', label: 'Интерактивные задания' },
-  { to: '/tests', label: 'Тесты' },
-  { to: '/about', label: 'О проекте' },
+  { to: '/', key: 'nav.home' },
+  { to: '/values', key: 'nav.values' },
+  { to: '/goals', key: 'nav.goals' },
+  { to: '/activities', key: 'nav.activities' },
+  { to: '/tests', key: 'nav.tests' },
+  { to: '/about', key: 'nav.about' },
 ]
 
 export default function Navbar() {
+  const { t, lang, setLang } = useI18n()
   const [open, setOpen] = useState(false)
 
   const linkClass = ({ isActive }) =>
@@ -42,14 +44,32 @@ export default function Navbar() {
         <div className="flex h-16 items-center justify-between">
           <Link to="/" className="flex items-center gap-2 font-semibold text-brand-green">
             <span className="inline-block h-2 w-2 rounded-full bg-brand-green"></span>
-            AdalAzamat
+            {t('common.brand')}
           </Link>
           <div className="hidden md:flex items-center gap-1">
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} className={linkClass} onMouseEnter={() => handlePrefetch(item.to)} onFocus={() => handlePrefetch(item.to)} onClick={() => setOpen(false)}>
-                {item.label}
+                {t(item.key)}
               </NavLink>
             ))}
+            <div className="ml-2 inline-flex rounded-md border">
+              <button
+                type="button"
+                className={`px-2 py-1 text-sm ${lang === 'ru' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                onClick={() => setLang('ru')}
+                aria-pressed={lang === 'ru'}
+              >
+                RU
+              </button>
+              <button
+                type="button"
+                className={`px-2 py-1 text-sm border-l ${lang === 'kk' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                onClick={() => setLang('kk')}
+                aria-pressed={lang === 'kk'}
+              >
+                KK
+              </button>
+            </div>
           </div>
           <button
             className="md:hidden inline-flex items-center justify-center p-2 rounded-md text-slate-700 hover:bg-slate-100"
@@ -65,9 +85,27 @@ export default function Navbar() {
           <div className="md:hidden pb-3">
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} className={linkClass} onMouseEnter={() => handlePrefetch(item.to)} onFocus={() => handlePrefetch(item.to)} onClick={() => setOpen(false)}>
-                {item.label}
+                {t(item.key)}
               </NavLink>
             ))}
+            <div className="mt-2 inline-flex rounded-md border">
+              <button
+                type="button"
+                className={`px-2 py-1 text-sm ${lang === 'ru' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                onClick={() => setLang('ru')}
+                aria-pressed={lang === 'ru'}
+              >
+                RU
+              </button>
+              <button
+                type="button"
+                className={`px-2 py-1 text-sm border-l ${lang === 'kk' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                onClick={() => setLang('kk')}
+                aria-pressed={lang === 'kk'}
+              >
+                KK
+              </button>
+            </div>
           </div>
         )}
       </nav>

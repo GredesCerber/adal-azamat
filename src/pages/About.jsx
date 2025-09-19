@@ -1,7 +1,10 @@
+import { useI18n } from '../i18n.jsx'
+
 export default function About() {
+  const { t } = useI18n()
   return (
     <section>
-      <h2 className="text-2xl font-semibold">О проекте</h2>
+      <h2 className="text-2xl font-semibold">{t('about.title')}</h2>
       <div className="mt-4 max-w-3xl text-slate-700 space-y-4">
         <p>
           «AdalAzamat» — минималистичная платформа для онлайн-курса по ценностному воспитанию. Цель
