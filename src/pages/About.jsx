@@ -30,20 +30,7 @@ export default function About() {
           </ul>
         </div>
         <div>
-          <h3 className="text-xl font-semibold text-slate-900">Технологии</h3>
-          <p className="mt-2">
-            React + Vite + Tailwind CSS, React Router. Адаптивная верстка (мобильные и ПК),
-            минималистичный стиль: белый фон, синий акцент.
-          </p>
-        </div>
-        <div>
-          <h3 className="text-xl font-semibold text-slate-900">Дорожная карта</h3>
-          <ul className="mt-2 list-disc pl-5 marker:text-brand-blue space-y-1">
-            <li>Наполнение контентом из методических материалов.</li>
-            <li>Добавление интерактивов (викторины, трекеры прогресса).</li>
-            <li>Экспорт результатов и печать сертификатов.</li>
-            <li>Локализация (RU/KZ) и доступность (a11y).</li>
-          </ul>
+          {/* Разделы «Технологии» и «Дорожная карта» удалены по требованию */}
         </div>
         {/* Раздел о вкладе скрыт по требованию: не отображаем на сайте. */}
       </div>
