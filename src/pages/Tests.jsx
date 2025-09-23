@@ -975,16 +975,25 @@ export default function Tests() {
   return (
     <section>
       <h2 className="text-2xl font-semibold mb-6">Тесты по ценностям</h2>
-      <div className="flex border-b mb-4 overflow-x-auto">
-        {values.map((v) => (
-          <button
-            key={v.key}
-            className={`px-4 py-2 -mb-px border-b-2 ${
-              activeTab === v.key
-                ? 'border-green-500 text-green-600 font-semibold'
-                : 'border-transparent text-gray-600'
-            }`}
-            onClick={() => {
+      {/* Навигация по вкладкам: переносится, залипает наверху при прокрутке */}
+      <div className="sticky top-0 z-10 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/70">
+        <nav
+          aria-label="Ценности"
+          role="tablist"
+          className="border-b mb-4 pt-2 pb-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {values.map((v) => (
+              <button
+                key={v.key}
+                role="tab"
+                aria-selected={activeTab === v.key}
+                className={`w-full justify-center text-center leading-snug px-4 py-3 rounded-lg ring-1 transition-colors ${
+                  activeTab === v.key
+                    ? 'ring-green-500 text-green-700 bg-green-50'
+                    : 'ring-transparent text-slate-700 hover:text-green-700 hover:bg-green-50'
+                }`}
+                onClick={() => {
               setActiveTab(v.key)
               setTestStarted(false)
               setAnswers(Array(
@@ -1003,11 +1012,16 @@ export default function Tests() {
                   : 0
               ).fill(null))
               setShowResult(false)
-            }}
-          >
-            {v.label}
-          </button>
-        ))}
+              try {
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              } catch {}
+                }}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        </nav>
       </div>
       <div className="p-4 bg-white rounded shadow">
         {questions.length > 0 && !testStarted && (
