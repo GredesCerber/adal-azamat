@@ -1,8 +1,12 @@
 import { useI18n } from '../i18n.jsx'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useProgress } from '../progress.jsx'
+import { useAuth } from '../auth.jsx'
 
 export default function Activities() {
   const { t } = useI18n()
+  const { user } = useAuth()
+  const { progress, setLastPath, markTaskCompleted, isTaskCompleted } = useProgress()
   const [activeTask, setActiveTask] = useState(null)
   const fakeActivities = [
     { id: 1, title: 'Задание 1' },
@@ -127,6 +131,10 @@ export default function Activities() {
     </div>
   )
 
+  useEffect(() => {
+    setLastPath('/activities')
+  }, [setLastPath])
+
   const renderTaskContent = () => {
     if (activeTask === 1) return task1Content
     if (activeTask === 2) return task2Content
@@ -139,10 +147,27 @@ export default function Activities() {
   return (
     <section>
       <h2 className="text-2xl font-semibold">{t('activities.title')}</h2>
+      <div className="mt-2 text-sm text-slate-600">
+        {user ? `Здравствуйте, ${user.fullName}` : 'Вы не вошли в систему'}
+      </div>
+      {progress.completedTaskIds.length > 0 && (
+        <div className="mt-3">
+          <span className="text-sm text-slate-700">{t('progress.completed')}: {progress.completedTaskIds.length}/5</span>
+        </div>
+      )}
       <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {activeTask ? (
           <div className="col-span-1 sm:col-span-2 lg:col-span-3 border rounded-lg p-5 shadow-sm bg-white">
             {renderTaskContent()}
+            <div className="flex items-center gap-3">
+              <button
+                className="inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-2 text-white text-sm font-medium hover:bg-green-700"
+                onClick={() => markTaskCompleted(activeTask)}
+              >
+                Отметить выполненным
+              </button>
+              {isTaskCompleted(activeTask) && <span className="text-green-700 text-sm">Выполнено</span>}
+            </div>
           </div>
         ) : (
           fakeActivities.map((a) => (
@@ -154,6 +179,7 @@ export default function Activities() {
               >
                 {t('actions.takeActivity')}
               </button>
+              {isTaskCompleted(a.id) && <div className="mt-2 text-green-700 text-sm">✓ {t('progress.completed')}</div>}
             </div>
           ))
         )}

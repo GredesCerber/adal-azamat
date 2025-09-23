@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom'
 import { Suspense, lazy } from 'react'
 import { useI18n } from './i18n.jsx'
 import Navbar from './components/Navbar.jsx'
+import { RequireAuth } from './auth.jsx'
 
 // Route-based code splitting
 const Home = lazy(() => import('./pages/Home.jsx'))
@@ -12,6 +13,9 @@ const Activities = lazy(() => import('./pages/Activities.jsx'))
 const Tests = lazy(() => import('./pages/Tests.jsx'))
 const About = lazy(() => import('./pages/About.jsx'))
 const NotFound = lazy(() => import('./pages/NotFound.jsx'))
+const Login = lazy(() => import('./pages/Login.jsx'))
+const Register = lazy(() => import('./pages/Register.jsx'))
+const Certificate = lazy(() => import('./pages/Certificate.jsx'))
 
 function App() {
   const { t } = useI18n()
@@ -32,6 +36,16 @@ function App() {
             <Route path="/activities" element={<Activities />} />
             <Route path="/tests" element={<Tests />} />
             <Route path="/about" element={<About />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route
+              path="/certificate"
+              element={
+                <RequireAuth fallback={<Login />}>
+                  <Certificate />
+                </RequireAuth>
+              }
+            />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useI18n } from '../i18n.jsx'
+import { useAuth } from '../auth.jsx'
 
 const navItems = [
   { to: '/', key: 'nav.home' },
@@ -13,6 +14,7 @@ const navItems = [
 
 export default function Navbar() {
   const { t, lang, setLang } = useI18n()
+  const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
 
   const linkClass = ({ isActive }) =>
@@ -52,6 +54,24 @@ export default function Navbar() {
                 {t(item.key)}
               </NavLink>
             ))}
+            <NavLink to="/certificate" className={linkClass} onMouseEnter={() => handlePrefetch('/about')} onClick={() => setOpen(false)}>
+              {t('nav.certificate')}
+            </NavLink>
+            {!user ? (
+              <>
+                <NavLink to="/login" className={linkClass} onClick={() => setOpen(false)}>
+                  {t('nav.login')}
+                </NavLink>
+                <NavLink to="/register" className={linkClass} onClick={() => setOpen(false)}>
+                  {t('nav.register')}
+                </NavLink>
+              </>
+            ) : (
+              <div className="flex items-center gap-2 ml-2">
+                <span className="text-sm text-slate-700">{user.fullName}</span>
+                <button onClick={logout} className="px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-white hover:bg-slate-800">{t('auth.logout')}</button>
+              </div>
+            )}
             <div className="ml-2 inline-flex rounded-md border">
               <button
                 type="button"
@@ -88,6 +108,21 @@ export default function Navbar() {
                 {t(item.key)}
               </NavLink>
             ))}
+            <NavLink to="/certificate" className={linkClass} onClick={() => setOpen(false)}>
+              {t('nav.certificate')}
+            </NavLink>
+            {!user ? (
+              <>
+                <NavLink to="/login" className={linkClass} onClick={() => setOpen(false)}>
+                  {t('nav.login')}
+                </NavLink>
+                <NavLink to="/register" className={linkClass} onClick={() => setOpen(false)}>
+                  {t('nav.register')}
+                </NavLink>
+              </>
+            ) : (
+              <button onClick={logout} className={linkClass}>{t('auth.logout')}</button>
+            )}
             <div className="mt-2 inline-flex rounded-md border">
               <button
                 type="button"

@@ -1,11 +1,18 @@
 import { useParams, Link } from 'react-router-dom'
 import { getValueBySlug } from '../data/values.js'
 import { useI18n } from '../i18n.jsx'
+import { useEffect } from 'react'
+import { useProgress } from '../progress.jsx'
 
 export default function ValueDetail() {
   const { slug } = useParams()
   const { lang, t } = useI18n()
+  const { setLastPath } = useProgress()
   const value = getValueBySlug(slug)
+
+  useEffect(() => {
+    setLastPath(`/values/${slug}`)
+  }, [setLastPath, slug])
 
   if (!value) {
     return (

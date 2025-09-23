@@ -13,6 +13,17 @@ const translations = {
       loading: 'Загрузка…',
       skipToContent: 'Перейти к содержимому',
     },
+    auth: {
+      login: 'Войти',
+      register: 'Зарегистрироваться',
+      logout: 'Выйти',
+      loginTitle: 'Вход',
+      registerTitle: 'Регистрация',
+      fullName: 'ФИО',
+      password: 'Пароль',
+      noAccount: 'Нет аккаунта?',
+      haveAccount: 'Уже есть аккаунт?',
+    },
     nav: {
       home: 'Главная',
       values: 'Ценности',
@@ -20,6 +31,9 @@ const translations = {
       activities: 'Интерактивные задания',
       tests: 'Тесты',
       about: 'О проекте',
+      login: 'Войти',
+      register: 'Регистрация',
+      certificate: 'Сертификат',
     },
     home: {
       title: 'Адал азамат — онлайн-курс',
@@ -49,9 +63,20 @@ const translations = {
       start: 'Начать',
       takeActivity: 'Пройти задание',
     },
+    progress: {
+      continue: 'Продолжить',
+      completed: 'Выполнено',
+    },
     value: {
       examples: 'Примеры',
       back: 'Назад',
+    },
+    certificate: {
+      title: 'Сертификат',
+      needAuth: 'Чтобы получить сертификат, войдите в аккаунт.',
+      status: ({ done, total }) => `Прогресс: ${done}/${total}`,
+      notReady: 'Сначала завершите все задания курса.',
+      download: 'Скачать сертификат (PDF)',
     },
     notFound: {
       title: 'Страница не найдена',
@@ -64,6 +89,17 @@ const translations = {
       loading: 'Жүктелуде…',
       skipToContent: 'Мазмұнға өту',
     },
+    auth: {
+      login: 'Кіру',
+      register: 'Тіркелу',
+      logout: 'Шығу',
+      loginTitle: 'Кіру',
+      registerTitle: 'Тіркелу',
+      fullName: 'Тегі Аты Әкесінің аты',
+      password: 'Құпиясөз',
+      noAccount: 'Есептік жазба жоқ па?',
+      haveAccount: 'Есептік жазба бар ма?',
+    },
     nav: {
       home: 'Басты бет',
       values: 'Құндылықтар',
@@ -71,6 +107,9 @@ const translations = {
       activities: 'Интерактивті тапсырмалар',
       tests: 'Тесттер',
       about: 'Жоба туралы',
+      login: 'Кіру',
+      register: 'Тіркелу',
+      certificate: 'Сертификат',
     },
     home: {
       title: 'Adal Azamat — онлайн курс',
@@ -100,9 +139,20 @@ const translations = {
       start: 'Бастау',
       takeActivity: 'Тапсырманы өту',
     },
+    progress: {
+      continue: 'Жалғастыру',
+      completed: 'Орындалды',
+    },
     value: {
       examples: 'Мысалдар',
       back: 'Артқа',
+    },
+    certificate: {
+      title: 'Сертификат',
+      needAuth: 'Сертификат алу үшін жүйеге кіріңіз.',
+      status: ({ done, total }) => `Прогресс: ${done}/${total}`,
+      notReady: 'Алдымен барлық тапсырмаларды аяқтаңыз.',
+      download: 'Сертификатты жүктеу (PDF)',
     },
     notFound: {
       title: 'Бет табылмады',
@@ -142,11 +192,12 @@ export function I18nProvider({ children }) {
   }
 
   const t = useMemo(() => {
-    return (key) => {
+    return (key, params) => {
       const value = get(translations[lang], key)
-      if (value !== undefined) return value
-      // Fallback to RU, then key
-      return get(translations.ru, key) ?? key
+      const fallback = get(translations.ru, key)
+      const out = value !== undefined ? value : (fallback !== undefined ? fallback : key)
+      if (typeof out === 'function') return out(params || {})
+      return out
     }
   }, [lang])
 

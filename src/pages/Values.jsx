@@ -1,9 +1,13 @@
 import { useI18n } from '../i18n.jsx'
 import { Link } from 'react-router-dom'
 import { VALUES } from '../data/values.js'
+import { useEffect } from 'react'
+import { useProgress } from '../progress.jsx'
 
 export default function Values() {
   const { t, lang } = useI18n()
+  const { setLastPath } = useProgress()
+  useEffect(() => { setLastPath('/values') }, [setLastPath])
   return (
     <section>
       <h2 className="text-2xl font-semibold">{t('values.title')}</h2>
