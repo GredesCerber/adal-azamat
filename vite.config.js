@@ -19,6 +19,11 @@ export default defineConfig(({ mode }) => {
       target: 'es2019',
       sourcemap: false,
       cssMinify: true,
+      modulePreload: { polyfill: false },
+      esbuild: {
+        drop: ['console', 'debugger'],
+        legalComments: 'none',
+      },
       rollupOptions: {
         output: {
           // More deterministic filenames for long-term caching
