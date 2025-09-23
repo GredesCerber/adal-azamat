@@ -174,9 +174,13 @@ function get(obj, path) {
 export function I18nProvider({ children }) {
   const preferred = useMemo(() => {
     const saved = typeof window !== 'undefined' ? window.localStorage.getItem('lang') : null
-    if (saved && ['ru', 'kk'].includes(saved)) return saved
+    if (saved) {
+      const normalized = saved === 'kz' ? 'kk' : saved
+      if (['ru', 'kk'].includes(normalized)) return normalized
+    }
     const nav = (typeof navigator !== 'undefined' && navigator.language) || 'ru'
-    return nav.toLowerCase().startsWith('kk') ? 'kk' : 'ru'
+    const lower = nav.toLowerCase()
+    return lower.startsWith('kk') || lower.startsWith('kz') ? 'kk' : 'ru'
   }, [])
 
   const [lang, setLangState] = useState(preferred)
@@ -187,14 +191,21 @@ export function I18nProvider({ children }) {
       document.documentElement.dir = 'ltr'
     }
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('lang', lang)
+      // store alias as 'kz' if user had set 'kz' previously; otherwise keep canonical 'kk'
+      const prev = window.localStorage.getItem('lang')
+      if (prev === 'kz') {
+        window.localStorage.setItem('lang', 'kz')
+      } else {
+        window.localStorage.setItem('lang', lang)
+      }
     }
   }, [lang])
 
   const setLang = (next) => {
     if (next === lang) return
-    if (!['ru', 'kk'].includes(next)) return
-    setLangState(next)
+    const normalized = next === 'kz' ? 'kk' : next
+    if (!['ru', 'kk'].includes(normalized)) return
+    setLangState(normalized)
   }
 
   const t = useMemo(() => {

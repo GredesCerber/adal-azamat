@@ -19,3 +19,16 @@ a {
 .container-px {
   @apply px-4 sm:px-6 lg:px-8;
 }
+
+/* Topbar helpers */
+.topbar-nowrap {
+  @apply whitespace-nowrap;
+}
+
+/* Hide scrollbar for horizontal menus when they overflow */
+.scrollbar-none {
+  scrollbar-width: none; /* Firefox */
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}

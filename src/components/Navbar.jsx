@@ -16,9 +16,10 @@ export default function Navbar() {
   const { t, lang, setLang } = useI18n()
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const isKK = lang === 'kk'
 
   const linkClass = ({ isActive }) =>
-    `block px-3 py-2 rounded-md text-sm font-medium ${
+    `block whitespace-nowrap px-2 ${isKK ? 'md:px-2.5' : 'md:px-3'} py-1.5 md:py-2 rounded-md ${isKK ? 'text-[12.5px] md:text-sm' : 'text-sm'} font-medium tracking-tight no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-red-600 ${
       isActive ? 'text-white bg-red-600' : 'text-slate-700 hover:text-white hover:bg-red-700'
     }`
 
@@ -45,37 +46,42 @@ export default function Navbar() {
 
   return (
     <header className="bg-white border-b sticky top-0 z-50">
-      <nav className="container-px max-w-6xl mx-auto">
-        <div className="flex flex-wrap gap-2 md:gap-4 min-h-16 items-center justify-between py-2">
-          <Link to="/" className="flex items-center gap-2 font-semibold text-brand-green">
-            <span className="inline-block h-2 w-2 rounded-full bg-brand-green"></span>
-            {t('common.brand')}
+      <nav className="container-px max-w-7xl mx-auto" role="navigation" aria-label="Main">
+        <div className="flex h-16 items-center justify-between gap-3">
+          {/* Left: brand */}
+          <Link to="/" className="flex items-center gap-2 font-semibold text-slate-900 hover:no-underline shrink-0" onClick={() => setOpen(false)}>
+            <img src="/favicon.svg" alt="" className="h-5 w-5" aria-hidden="true" />
+            <span className="text-brand-green">{t('common.brand')}</span>
           </Link>
-          <div className="hidden md:flex items-center gap-1 flex-wrap">
+
+          {/* Center: nav links (desktop) */}
+          <div className={`hidden md:flex items-center ${isKK ? 'gap-1.5' : 'gap-2'} md:flex-1 md:justify-center overflow-x-auto scrollbar-none min-w-0`}>
             {navItems.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkClass} onMouseEnter={() => handlePrefetch(item.to)} onFocus={() => handlePrefetch(item.to)} onClick={() => setOpen(false)}>
-                {t(item.key)}
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={linkClass}
+                onMouseEnter={() => handlePrefetch(item.to)}
+                onFocus={() => handlePrefetch(item.to)}
+                onClick={() => setOpen(false)}
+              >
+                <span title={t(item.key)}>{t(item.key)}</span>
               </NavLink>
             ))}
-            <NavLink to="/certificate" className={linkClass} onMouseEnter={() => handlePrefetch('/about')} onClick={() => setOpen(false)}>
+          </div>
+
+          {/* Right: language + auth (desktop) */}
+          <div className="hidden md:flex items-center gap-2 shrink-0">
+            <NavLink
+              to="/certificate"
+              className={({ isActive }) => `${isActive ? 'bg-red-600 text-white' : 'text-slate-700 hover:text-white hover:bg-red-700'} whitespace-nowrap px-2 ${isKK ? 'md:px-2.5' : 'md:px-3'} py-1.5 md:py-2 rounded-md text-sm font-medium`}
+              onMouseEnter={() => handlePrefetch('/certificate')}
+              onFocus={() => handlePrefetch('/certificate')}
+              onClick={() => setOpen(false)}
+            >
               {t('nav.certificate')}
             </NavLink>
-            {!user ? (
-              <>
-                <NavLink to="/login" className={linkClass} onClick={() => setOpen(false)}>
-                  {t('nav.login')}
-                </NavLink>
-                <NavLink to="/register" className={linkClass} onClick={() => setOpen(false)}>
-                  {t('nav.register')}
-                </NavLink>
-              </>
-            ) : (
-              <div className="flex items-center gap-2 ml-2">
-                <span className="text-sm text-slate-700">{(user.lastName || user.firstName || user.patronymic) ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName}</span>
-                <button onClick={logout} className="px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-white hover:bg-slate-800">{t('auth.logout')}</button>
-              </div>
-            )}
-            <div className="ml-2 inline-flex rounded-md border shrink-0">
+            <div className="inline-flex rounded-md border">
               <button
                 type="button"
                 className={`px-2 py-1 text-sm ${lang === 'ru' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
@@ -90,59 +96,97 @@ export default function Navbar() {
                 onClick={() => setLang('kk')}
                 aria-pressed={lang === 'kk'}
               >
-                KK
+                KZ
               </button>
             </div>
+            {!user ? (
+              <div className="flex items-center gap-1">
+                <NavLink to="/login" className={linkClass} onClick={() => setOpen(false)}>
+                  {t('nav.login')}
+                </NavLink>
+                <NavLink to="/register" className={linkClass} onClick={() => setOpen(false)}>
+                  {t('nav.register')}
+                </NavLink>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 ml-1">
+                <span className="text-sm text-slate-700 truncate max-w-[20ch]" title={(user.lastName || user.firstName || user.patronymic) ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName}>
+                  {(user.lastName || user.firstName || user.patronymic) ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName}
+                </span>
+                <button onClick={logout} className="px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-white hover:bg-slate-800">
+                  {t('auth.logout')}
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* Mobile: hamburger */}
           <button
             className="md:hidden inline-flex items-center justify-center p-2 rounded-md text-slate-700 hover:bg-slate-100"
             onClick={() => setOpen((v) => !v)}
-            aria-label="Toggle menu"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-expanded={open}
           >
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
             </svg>
           </button>
         </div>
+
+        {/* Mobile dropdown */}
         {open && (
           <div className="md:hidden pb-3">
-            {navItems.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkClass} onMouseEnter={() => handlePrefetch(item.to)} onFocus={() => handlePrefetch(item.to)} onClick={() => setOpen(false)}>
-                {t(item.key)}
+            <div className="flex flex-col gap-1">
+              {navItems.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={linkClass}
+                  onMouseEnter={() => handlePrefetch(item.to)}
+                  onFocus={() => handlePrefetch(item.to)}
+                  onClick={() => setOpen(false)}
+                >
+                  {t(item.key)}
+                </NavLink>
+              ))}
+              <NavLink to="/certificate" className={linkClass} onClick={() => setOpen(false)}>
+                {t('nav.certificate')}
               </NavLink>
-            ))}
-            <NavLink to="/certificate" className={linkClass} onClick={() => setOpen(false)}>
-              {t('nav.certificate')}
-            </NavLink>
-            {!user ? (
-              <>
-                <NavLink to="/login" className={linkClass} onClick={() => setOpen(false)}>
-                  {t('nav.login')}
-                </NavLink>
-                <NavLink to="/register" className={linkClass} onClick={() => setOpen(false)}>
-                  {t('nav.register')}
-                </NavLink>
-              </>
-            ) : (
-              <button onClick={logout} className={linkClass}>{t('auth.logout')}</button>
-            )}
-            <div className="mt-2 inline-flex rounded-md border">
-              <button
-                type="button"
-                className={`px-2 py-1 text-sm ${lang === 'ru' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
-                onClick={() => setLang('ru')}
-                aria-pressed={lang === 'ru'}
-              >
-                RU
-              </button>
-              <button
-                type="button"
-                className={`px-2 py-1 text-sm border-l ${lang === 'kk' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
-                onClick={() => setLang('kk')}
-                aria-pressed={lang === 'kk'}
-              >
-                KK
-              </button>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="inline-flex rounded-md border">
+                <button
+                  type="button"
+                  className={`px-2 py-1 text-sm ${lang === 'ru' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                  onClick={() => setLang('ru')}
+                  aria-pressed={lang === 'ru'}
+                >
+                  RU
+                </button>
+                <button
+                  type="button"
+                  className={`px-2 py-1 text-sm border-l ${lang === 'kk' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                  onClick={() => setLang('kk')}
+                  aria-pressed={lang === 'kk'}
+                >
+                  KZ
+                </button>
+              </div>
+              {!user ? (
+                <div className="flex items-center gap-1">
+                  <NavLink to="/login" className={linkClass} onClick={() => setOpen(false)}>
+                    {t('nav.login')}
+                  </NavLink>
+                  <NavLink to="/register" className={linkClass} onClick={() => setOpen(false)}>
+                    {t('nav.register')}
+                  </NavLink>
+                </div>
+              ) : (
+                <button onClick={logout} className={linkClass}>
+                  {t('auth.logout')}
+                </button>
+              )}
             </div>
           </div>
         )}

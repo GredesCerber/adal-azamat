@@ -8,8 +8,9 @@ import PDFDocument from 'pdfkit'
 import { Low } from 'lowdb'
 import { JSONFile } from 'lowdb/node'
 import { nanoid } from 'nanoid'
-import path from 'node:path'
 import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const app = express()
 const PORT = process.env.PORT || 4000
@@ -17,7 +18,9 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me'
 const TOTAL_TASKS = 5
 
 // Storage
-const dataDir = path.resolve('data')
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+// LowDB JSON storage
+const dataDir = path.join(__dirname, 'data')
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true })
 const dbFile = path.join(dataDir, 'db.json')
 const adapter = new JSONFile(dbFile)
@@ -59,17 +62,17 @@ app.post('/api/auth/register', async (req, res) => {
     email = String(email).trim().toLowerCase()
     const parts = email.split('@')
     if (parts.length !== 2 || !allowedDomains.includes(parts[1])) return res.status(400).json({ error: 'Email domain must be gmail.com or mail.ru' })
-    await db.read()
-    const exists = db.data.users.find((u) => u.email === email)
-    if (exists) return res.status(409).json({ error: 'User already exists' })
+  await db.read()
+  const exists = db.data.users.find((u) => u.email === email)
+  if (exists) return res.status(409).json({ error: 'User already exists' })
     const salt = await bcrypt.genSalt(10)
     const hash = await bcrypt.hash(password, salt)
     const fullName = [lastName, firstName, patronymic].filter(Boolean).join(' ').trim()
-    const user = { id: nanoid(), email, firstName, lastName, patronymic, fullName, hash }
-    db.data.users.push(user)
-    await db.write()
-    const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' })
-    res.json({ token, user: publicUser(user) })
+  const user = { id: nanoid(), email, firstName, lastName, patronymic, fullName, hash }
+  db.data.users.push(user)
+  await db.write()
+  const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' })
+  res.json({ token, user: publicUser(user) })
   } catch (e) {
     res.status(500).json({ error: 'Server error' })
   }
@@ -80,8 +83,8 @@ app.post('/api/auth/login', async (req, res) => {
     let { email, password } = req.body || {}
     if (!email || !password) return res.status(400).json({ error: 'Missing fields' })
     email = String(email).trim().toLowerCase()
-    await db.read()
-    const user = db.data.users.find((u) => u.email === email)
+  await db.read()
+  const user = db.data.users.find((u) => u.email === email)
     if (!user) return res.status(404).json({ error: 'User not found' })
     const ok = await bcrypt.compare(password, user.hash)
     if (!ok) return res.status(401).json({ error: 'Invalid credentials' })
@@ -145,6 +148,6 @@ app.get('/api/certificate', authMiddleware, async (req, res) => {
   doc.end()
 })
 
-app.listen(PORT, () => {
-  console.log(`API listening on http://localhost:${PORT}`)
+app.listen(PORT, '127.0.0.1', () => {
+  console.log(`API listening on http://127.0.0.1:${PORT}`)
 })
