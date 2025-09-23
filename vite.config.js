@@ -50,11 +50,11 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 4096,
     },
     server: {
-      // Slightly faster HMR for local dev
-      open: true,
+      // Slightly faster HMR for local dev; do not force open a browser tab
+      open: false,
     },
     preview: {
-      open: true,
+      open: false,
     },
   }
 })

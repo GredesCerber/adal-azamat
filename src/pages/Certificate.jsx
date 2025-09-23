@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { jsPDF } from 'jspdf'
 import { useAuth } from '../auth.jsx'
 import { useProgress } from '../progress.jsx'
 import { useI18n } from '../i18n.jsx'
@@ -19,8 +18,9 @@ export default function Certificate() {
     return `certificate_${safeName || 'adalazamat'}.pdf`
   }, [user?.fullName])
 
-  const generate = () => {
+  const generate = async () => {
     if (!user) return
+    const { jsPDF } = await import('jspdf')
     const doc = new jsPDF({ unit: 'pt', format: 'a4' })
     const w = doc.internal.pageSize.getWidth()
     const h = doc.internal.pageSize.getHeight()

@@ -15,3 +15,25 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Cache/Temp
+.cache/
+tmp/
+*.local
+*.pid
+
+# Test/coverage
+coverage/
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Mac/Windows
+Icon?
+ehthumbs.db
+Desktop.ini

@@ -30,6 +30,9 @@ export default function Navbar() {
     '/activities': () => import('../pages/Activities.jsx'),
     '/tests': () => import('../pages/Tests.jsx'),
     '/about': () => import('../pages/About.jsx'),
+    '/login': () => import('../pages/Login.jsx'),
+    '/register': () => import('../pages/Register.jsx'),
+    '/certificate': () => import('../pages/Certificate.jsx'),
   }), [])
 
   const handlePrefetch = useCallback((to) => {
