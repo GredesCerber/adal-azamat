@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n.jsx'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useProgress } from '../progress.jsx'
 import { useAuth } from '../auth.jsx'
 
@@ -8,6 +8,44 @@ export default function Activities() {
   const { user } = useAuth()
   const { progress, setLastPath, markTaskCompleted, isTaskCompleted } = useProgress()
   const [activeTask, setActiveTask] = useState(null)
+  const [detected, setDetected] = useState({}) // { [taskId]: { done: true, score?: number } }
+
+  const allowedOrigins = useMemo(() => new Set(['https://learningapps.org', 'https://www.learningapps.org']), [])
+
+  const handleLearningAppsMessage = useCallback((event) => {
+    try {
+      if (!event?.origin) return
+      // accept only messages from LearningApps
+      if (![...allowedOrigins].some((o) => event.origin === o)) return
+      const data = event.data
+      let payload = data
+      if (typeof data === 'string') {
+        // try parse JSON or detect keywords
+        try { payload = JSON.parse(data) } catch {}
+      }
+      const text = typeof data === 'string' ? data.toLowerCase() : ''
+      const finishedByText = text.includes('finished') || text.includes('complete') || text.includes('solved')
+      const finishedByFields = !!(
+        (payload && typeof payload === 'object' && (
+          payload.finished === true ||
+          payload.completed === true ||
+          payload.solved === true ||
+          payload.status === 'COMPLETED' ||
+          payload.type === 'gameFinished' ||
+          payload.result === 'success' ||
+          (typeof payload.percentage === 'number' && payload.percentage >= 100) ||
+          (typeof payload.score === 'number' && (payload.maxScore ? payload.score >= payload.maxScore : payload.score >= 1))
+        ))
+      )
+      if (finishedByText || finishedByFields) {
+        if (activeTask != null && !isTaskCompleted(activeTask)) {
+          setDetected((prev) => ({ ...prev, [activeTask]: { done: true, score: payload?.score ?? payload?.percentage } }))
+          // auto-mark as completed
+          markTaskCompleted(activeTask)
+        }
+      }
+    } catch {}
+  }, [activeTask, allowedOrigins, isTaskCompleted, markTaskCompleted])
   const fakeActivities = [
     { id: 1, title: 'Задание 1' },
     { id: 2, title: 'Задание 2' },
@@ -135,6 +173,12 @@ export default function Activities() {
     setLastPath('/activities')
   }, [setLastPath])
 
+  // Listen for completion messages from LearningApps iframe
+  useEffect(() => {
+    window.addEventListener('message', handleLearningAppsMessage)
+    return () => window.removeEventListener('message', handleLearningAppsMessage)
+  }, [handleLearningAppsMessage])
+
   const renderTaskContent = () => {
     if (activeTask === 1) return task1Content
     if (activeTask === 2) return task2Content
@@ -160,13 +204,12 @@ export default function Activities() {
           <div className="col-span-1 sm:col-span-2 lg:col-span-3 border rounded-lg p-5 shadow-sm bg-white">
             {renderTaskContent()}
             <div className="flex items-center gap-3">
-              <button
-                className="inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-2 text-white text-sm font-medium hover:bg-green-700"
-                onClick={() => markTaskCompleted(activeTask)}
-              >
-                Отметить выполненным
-              </button>
-              {isTaskCompleted(activeTask) && <span className="text-green-700 text-sm">Выполнено</span>}
+              {!isTaskCompleted(activeTask) && (
+                <span className="text-slate-600 text-sm">Задание будет отмечено автоматически после правильного выполнения внутри окна выше.</span>
+              )}
+              {isTaskCompleted(activeTask) && (
+                <span className="text-green-700 text-sm">✓ Выполнено корректно</span>
+              )}
             </div>
           </div>
         ) : (
