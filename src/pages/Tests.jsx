@@ -162,11 +162,172 @@ const laborQuestions = [
   },
 ]
 
+const independenceQuestions = [
+  {
+    q: 'Что означает независимость для государства?',
+    options: [
+      'Возможность опираться только на союзников',
+      'Право самостоятельно принимать решения без внешнего давления',
+      'Умение критиковать другие страны',
+      'Отказ от развития',
+    ],
+    correct: 1,
+  },
+  {
+    q: 'Что является проявлением патриотизма?',
+    options: [
+      'Безразличие к судьбе страны',
+      'Забота о развитии Родины и уважение к её символам',
+      'Стремление жить только за границей',
+      'Критика своей страны без предложений',
+    ],
+    correct: 1,
+  },
+  {
+    q: 'Какая из ценностей связана с готовностью защищать суверенитет Казахстана?',
+    options: [
+      'Единство',
+      'Закон и порядок',
+      'Независимость и патриотизм',
+      'Созидание',
+    ],
+    correct: 2,
+  },
+  {
+    q: 'Какое действие выражает патриотизм школьника?',
+    options: [
+      'Игнорирование государственных праздников',
+      'Участие в мероприятиях, посвящённых истории страны',
+      'Отказ изучать государственный язык',
+      'Отрицание культурных традиций',
+    ],
+    correct: 1,
+  },
+  {
+    q: 'Почему знание государственного языка важно для патриотизма?',
+    options: [
+      'Оно помогает критиковать правительство',
+      'Оно усиливает личные интересы',
+      'Оно укрепляет национальную идентичность',
+      'Оно нужно только для экзамена',
+    ],
+    correct: 2,
+  },
+  {
+    q: 'Какая из перечисленных черт характеризует независимого гражданина?',
+    options: [
+      'Умение копировать чужие решения',
+      'Ответственность за судьбу своей страны',
+      'Стремление избегать трудностей',
+      'Полное безразличие к обществу',
+    ],
+    correct: 1,
+  },
+  {
+    q: 'Какой праздник символизирует независимость Казахстана?',
+    options: [
+      'День Победы',
+      'День Конституции',
+      'День Независимости',
+      'День единства народа',
+    ],
+    correct: 2,
+  },
+  {
+    q: 'Что значит быть патриотом?',
+    options: [
+      'Критиковать чужие ошибки',
+      'Любить Родину, уважать её культуру и трудиться на её благо',
+      'Ставить личные интересы выше общественных',
+      'Жить без гражданских обязанностей',
+    ],
+    correct: 1,
+  },
+  {
+    q: 'Какая черта НЕ относится к патриотизму?',
+    options: [
+      'Гордость за достижения страны',
+      'Участие в защите Родины',
+      'Уважение к символам',
+      'Безразличие к судьбе государства',
+    ],
+    correct: 3,
+  },
+  {
+    q: 'В чём проявляется уважение к государственным символам?',
+    options: [
+      'Игнорирование гимна',
+      'Правильное использование флага и герба',
+      'Отказ вставать при звучании гимна',
+      'Шутки над символикой',
+    ],
+    correct: 1,
+  },
+  {
+    q: 'Какое высказывание отражает идею патриотизма?',
+    options: [
+      'Чужое всегда лучше',
+      'Моя страна – моя гордость',
+      'Мне всё равно, где жить',
+      'Главное – личная выгода',
+    ],
+    correct: 1,
+  },
+  {
+    q: 'Что помогает школьникам воспитывать патриотизм?',
+    options: [
+      'Изучение истории и культуры Казахстана',
+      'Игнорирование уроков',
+      'Копирование чужих традиций',
+      'Изоляция от общества',
+    ],
+    correct: 0,
+  },
+  {
+    q: 'Как независимость влияет на развитие государства?',
+    options: [
+      'Позволяет сохранять суверенитет и развивать экономику',
+      'Препятствует прогрессу',
+      'Уменьшает ответственность граждан',
+      'Уничтожает культуру',
+    ],
+    correct: 0,
+  },
+  {
+    q: 'Как патриотизм проявляется в повседневной жизни школьника?',
+    options: [
+      'В равнодушии к Родине',
+      'В уважении к учителям и помощи в школе',
+      'В отказе от обучения',
+      'В нежелании участвовать в жизни коллектива',
+    ],
+    correct: 1,
+  },
+  {
+    q: 'Почему молодёжи важно быть патриотами?',
+    options: [
+      'Чтобы избежать гражданских обязанностей',
+      'Чтобы жить только ради материальных ценностей',
+      'Чтобы укреплять страну и её будущее',
+      'Чтобы уехать за границу',
+    ],
+    correct: 2,
+  },
+]
+
 export default function Tests() {
   const [activeTab, setActiveTab] = useState(values[0].key)
   const [testStarted, setTestStarted] = useState(false)
-  const [answers, setAnswers] = useState(Array(laborQuestions.length).fill(null))
+  const [answers, setAnswers] = useState([])
   const [showResult, setShowResult] = useState(false)
+
+  // Выбор вопросов по вкладке
+  const questions =
+    activeTab === 'labor'
+      ? laborQuestions
+      : activeTab === 'independence'
+      ? independenceQuestions
+      : []
 
   const handleOption = (qIdx, oIdx) => {
     const updated = [...answers]
@@ -180,15 +341,16 @@ export default function Tests() {
 
   const handleRestart = () => {
     setTestStarted(false)
-    setAnswers(Array(laborQuestions.length).fill(null))
+    setAnswers(Array(questions.length).fill(null))
     setShowResult(false)
   }
 
-  // Подсчёт результата
   const correctCount = answers.filter(
-    (ans, idx) => ans === laborQuestions[idx].correct
+    (ans, idx) => ans === questions[idx]?.correct
   ).length
-  const percent = Math.round((correctCount / laborQuestions.length) * 100)
+  const percent = questions.length
+    ? Math.round((correctCount / questions.length) * 100)
+    : 0
 
   return (
     <section>
@@ -205,7 +367,13 @@ export default function Tests() {
             onClick={() => {
               setActiveTab(v.key)
               setTestStarted(false)
-              setAnswers(Array(laborQuestions.length).fill(null))
+              setAnswers(Array(
+                v.key === 'labor'
+                  ? laborQuestions.length
+                  : v.key === 'independence'
+                  ? independenceQuestions.length
+                  : 0
+              ).fill(null))
               setShowResult(false)
             }}
           >
@@ -214,7 +382,7 @@ export default function Tests() {
         ))}
       </div>
       <div className="p-4 bg-white rounded shadow">
-        {activeTab === 'labor' && !testStarted && (
+        {(activeTab === 'labor' || activeTab === 'independence') && !testStarted && (
           <button
             className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700"
             onClick={() => setTestStarted(true)}
@@ -222,14 +390,14 @@ export default function Tests() {
             Пройти тест
           </button>
         )}
-        {activeTab === 'labor' && testStarted && !showResult && (
+        {(activeTab === 'labor' || activeTab === 'independence') && testStarted && !showResult && (
           <form
             onSubmit={e => {
               e.preventDefault()
               handleFinish()
             }}
           >
-            {laborQuestions.map((q, idx) => (
+            {questions.map((q, idx) => (
               <div key={idx} className="mb-6">
                 <div className="font-medium mb-2">{idx + 1}. {q.q}</div>
                 <div className="space-y-2">
@@ -257,13 +425,13 @@ export default function Tests() {
             </button>
           </form>
         )}
-        {activeTab === 'labor' && showResult && (
+        {(activeTab === 'labor' || activeTab === 'independence') && showResult && (
           <div>
             <div className="text-xl font-semibold mb-4">
               Ваш результат: {percent}%
             </div>
             <div className="mb-4">
-              Правильных ответов: {correctCount} из {laborQuestions.length}
+              Правильных ответов: {correctCount} из {questions.length}
             </div>
             <button
               className="bg-gray-300 text-black px-4 py-2 rounded hover:bg-gray-400"
@@ -273,7 +441,7 @@ export default function Tests() {
             </button>
           </div>
         )}
-        {activeTab !== 'labor' && (
+        {activeTab !== 'labor' && activeTab !== 'independence' && (
           <div>
             <p>Тест для этой ценности пока не добавлен.</p>
           </div>
