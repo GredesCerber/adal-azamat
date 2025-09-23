@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useAuth } from './auth.jsx'
+import { api } from './api.js'
 
 const KEY = 'adalazamat.progress'
 
@@ -29,13 +30,26 @@ export function ProgressProvider({ children }) {
   const [progress, setProgress] = useState({ completedTaskIds: [], lastPath: '/' })
 
   useEffect(() => {
-    const all = loadAll()
-    const key = user?.email || 'anonymous'
-    const p = all[key] || { completedTaskIds: [], lastPath: '/' }
-    setProgress(p)
+    const load = async () => {
+      if (import.meta.env.VITE_API_URL && user?.email) {
+        try {
+          const server = await api.getProgress()
+          setProgress({ completedTaskIds: server.completedTaskIds || [], lastPath: server.lastPath || '/' })
+          return
+        } catch {}
+      }
+      const all = loadAll()
+      const key = user?.email || 'anonymous'
+      const p = all[key] || { completedTaskIds: [], lastPath: '/' }
+      setProgress(p)
+    }
+    load()
   }, [user?.email])
 
-  const persist = useCallback((next) => {
+  const persist = useCallback(async (next) => {
+    if (import.meta.env.VITE_API_URL && user?.email) {
+      try { await api.saveProgress(next) } catch {}
+    }
     const all = loadAll()
     const key = user?.email || 'anonymous'
     all[key] = next

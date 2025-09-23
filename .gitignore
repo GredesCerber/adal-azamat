@@ -22,6 +22,11 @@ tmp/
 *.local
 *.pid
 
+# Server
+server/data/
+server/data/**
+server/.env
+
 # Test/coverage
 coverage/
 

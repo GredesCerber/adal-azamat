@@ -46,12 +46,12 @@ export default function Navbar() {
   return (
     <header className="bg-white border-b sticky top-0 z-50">
       <nav className="container-px max-w-6xl mx-auto">
-        <div className="flex h-16 items-center justify-between">
+        <div className="flex flex-wrap gap-2 md:gap-4 min-h-16 items-center justify-between py-2">
           <Link to="/" className="flex items-center gap-2 font-semibold text-brand-green">
             <span className="inline-block h-2 w-2 rounded-full bg-brand-green"></span>
             {t('common.brand')}
           </Link>
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden md:flex items-center gap-1 flex-wrap">
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} className={linkClass} onMouseEnter={() => handlePrefetch(item.to)} onFocus={() => handlePrefetch(item.to)} onClick={() => setOpen(false)}>
                 {t(item.key)}
@@ -71,11 +71,11 @@ export default function Navbar() {
               </>
             ) : (
               <div className="flex items-center gap-2 ml-2">
-                <span className="text-sm text-slate-700">{user.fullName}</span>
+                <span className="text-sm text-slate-700">{(user.lastName || user.firstName || user.patronymic) ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName}</span>
                 <button onClick={logout} className="px-3 py-2 rounded-md text-sm font-medium text-slate-700 hover:text-white hover:bg-slate-800">{t('auth.logout')}</button>
               </div>
             )}
-            <div className="ml-2 inline-flex rounded-md border">
+            <div className="ml-2 inline-flex rounded-md border shrink-0">
               <button
                 type="button"
                 className={`px-2 py-1 text-sm ${lang === 'ru' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}

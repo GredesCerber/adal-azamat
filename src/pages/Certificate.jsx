@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useAuth } from '../auth.jsx'
 import { useProgress } from '../progress.jsx'
 import { useI18n } from '../i18n.jsx'
+import { api } from '../api.js'
 
 const TOTAL_TASKS = 5 // matches Activities.jsx fakeActivities
 
@@ -13,13 +14,35 @@ export default function Certificate() {
   const completedCount = progress.completedTaskIds.length
   const allDone = completedCount >= TOTAL_TASKS
 
+  const displayName = useMemo(() => {
+    if (!user) return 'user'
+    const name = (user.lastName || user.firstName || user.patronymic)
+      ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ').trim()
+      : (user.fullName || 'user')
+    return name
+  }, [user])
+
   const filename = useMemo(() => {
-    const safeName = (user?.fullName || 'user').replace(/[^a-zA-Z0-9-_а-яА-ЯёЁ\s]/g, '').trim().replace(/\s+/g, '_')
+    const safeName = displayName.replace(/[^a-zA-Z0-9-_а-яА-ЯёЁ\s]/g, '').trim().replace(/\s+/g, '_')
     return `certificate_${safeName || 'adalazamat'}.pdf`
-  }, [user?.fullName])
+  }, [displayName])
 
   const generate = async () => {
     if (!user) return
+    // Prefer server-side certificate when API configured
+    if (import.meta.env.VITE_API_URL) {
+      try {
+        const res = await api.getCertificate()
+        const blob = await res.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 2000)
+        return
+      } catch {}
+    }
     const { jsPDF } = await import('jspdf')
     const doc = new jsPDF({ unit: 'pt', format: 'a4' })
     const w = doc.internal.pageSize.getWidth()
@@ -41,8 +64,8 @@ export default function Certificate() {
     doc.text('о прохождении онлайн-курса «Адал азамат»', w / 2, 150, { align: 'center' })
 
     // Name and email
-    doc.setFontSize(18)
-    doc.text(`ФИО: ${user.fullName}`, w / 2, 220, { align: 'center' })
+  doc.setFontSize(18)
+  doc.text(`ФИО: ${displayName}`, w / 2, 220, { align: 'center' })
     doc.setFontSize(14)
     doc.text(`Email: ${user.email}`, w / 2, 250, { align: 'center' })
 

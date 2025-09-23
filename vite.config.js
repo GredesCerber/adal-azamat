@@ -52,6 +52,12 @@ export default defineConfig(({ mode }) => {
     server: {
       // Slightly faster HMR for local dev; do not force open a browser tab
       open: false,
+      proxy: {
+        '/api': {
+          target: 'http://localhost:4000',
+          changeOrigin: true,
+        },
+      },
     },
     preview: {
       open: false,

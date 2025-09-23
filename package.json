@@ -5,10 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:all": "npm run build && npm run preview",
+    "client:dev": "vite",
+    "dev:all": "concurrently -n server,client -c blue,green \"npm --prefix server run dev\" \"vite\"",
+    "dev:full": "npm run dev:all",
     "build": "vite build",
     "preview": "vite preview",
-    "analyze": "cross-env ANALYZE=true vite build"
+    "preview:prod": "npm run build && npm run preview",
+    "analyze": "cross-env ANALYZE=true vite build",
+    "server:dev": "npm --prefix server run dev",
+    "server:start": "npm --prefix server run start"
   },
   "dependencies": {
     "jspdf": "^3.0.3",
@@ -19,6 +24,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.2",
     "autoprefixer": "^10.4.20",
+    "concurrently": "^9.0.0",
     "cross-env": "^10.0.0",
     "pdf-parse": "^1.1.1",
     "pdfjs-dist": "^5.4.149",
