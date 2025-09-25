@@ -8,7 +8,8 @@ import { RequireAuth } from './auth.jsx'
 const Home = lazy(() => import('./pages/Home.jsx'))
 const Values = lazy(() => import('./pages/Values.jsx'))
 const ValueDetail = lazy(() => import('./pages/ValueDetail.jsx'))
-const Goals = lazy(() => import('./pages/Goals.jsx'))
+const Projects = lazy(() => import('./pages/Projects.jsx'))
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail.jsx'))
 const Activities = lazy(() => import('./pages/Activities.jsx'))
 const Tests = lazy(() => import('./pages/Tests.jsx'))
 const About = lazy(() => import('./pages/About.jsx'))
@@ -32,7 +33,8 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/values" element={<Values />} />
             <Route path="/values/:slug" element={<ValueDetail />} />
-            <Route path="/goals" element={<Goals />} />
+            <Route path="/projects" element={<Projects />} />
+            <Route path="/projects/:slug" element={<ProjectDetail />} />
             <Route path="/activities" element={<Activities />} />
             <Route path="/tests" element={<Tests />} />
             <Route path="/about" element={<About />} />

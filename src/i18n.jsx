@@ -30,6 +30,7 @@ const translations = {
     nav: {
       home: 'Главная',
       values: 'Ценности',
+      projects: 'Проекты',
       goals: 'Цели',
       activities: 'Интерактивные задания',
       tests: 'Тесты',

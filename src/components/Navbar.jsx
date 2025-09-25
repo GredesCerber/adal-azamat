@@ -6,7 +6,7 @@ import { useAuth } from '../auth.jsx'
 const navItems = [
   { to: '/', key: 'nav.home' },
   { to: '/values', key: 'nav.values' },
-  { to: '/goals', key: 'nav.goals' },
+  { to: '/projects', key: 'nav.projects' },
   { to: '/activities', key: 'nav.activities' },
   { to: '/tests', key: 'nav.tests' },
   { to: '/about', key: 'nav.about' },
@@ -27,7 +27,7 @@ export default function Navbar() {
   const prefetchMap = useMemo(() => ({
     '/': () => import('../pages/Home.jsx'),
     '/values': () => import('../pages/Values.jsx'),
-    '/goals': () => import('../pages/Goals.jsx'),
+    '/projects': () => import('../pages/Projects.jsx'),
     '/activities': () => import('../pages/Activities.jsx'),
     '/tests': () => import('../pages/Tests.jsx'),
     '/about': () => import('../pages/About.jsx'),
@@ -146,7 +146,7 @@ export default function Navbar() {
                   onFocus={() => handlePrefetch(item.to)}
                   onClick={() => setOpen(false)}
                 >
-                  {t(item.key)}
+                  <span title={t(item.key)}>{t(item.key)}</span>
                 </NavLink>
               ))}
               <NavLink to="/certificate" className={linkClass} onClick={() => setOpen(false)}>
