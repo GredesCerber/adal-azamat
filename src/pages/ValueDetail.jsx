@@ -32,6 +32,15 @@ export default function ValueDetail() {
       <h2 className="text-2xl font-semibold">{value.title[lang]}</h2>
       <p className="mt-3 text-slate-700 max-w-3xl">{value.summary[lang]}</p>
 
+      {value.description && value.description[lang] && (
+        <details className="mt-6 max-w-3xl" open>
+          <summary className="cursor-pointer text-base font-semibold text-red-700 select-none mb-2">Подробнее</summary>
+          <div className="mt-2 whitespace-pre-line text-slate-800 bg-slate-50 rounded p-4">
+            {value.description[lang]}
+          </div>
+        </details>
+      )}
+
       <h3 className="mt-6 text-xl font-semibold">{t('value.examples')}</h3>
       <ul className="mt-2 list-disc pl-5 space-y-1 marker:text-brand-blue">
         {examples.map((ex, idx) => (
