@@ -5,6 +5,8 @@ import morgan from 'morgan'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import PDFDocument from 'pdfkit'
+import { PDFDocument as PDFLibDocument, StandardFonts, rgb } from 'pdf-lib'
+import pdfLibFontkit from '@pdf-lib/fontkit'
 import { Low } from 'lowdb'
 import { JSONFile } from 'lowdb/node'
 import { nanoid } from 'nanoid'
@@ -68,6 +70,78 @@ function setAttachmentHeaders(res, suggestedBaseName) {
   // Keep header ASCII-only and unquoted to satisfy Node's validation
   const dispo = `attachment; filename=${fileNameAscii}`
   res.setHeader('Content-Disposition', dispo)
+}
+
+// Shared helpers for template-based PDF generation
+function findFirstExisting(paths) {
+  for (const p of paths) {
+    try { if (p && fs.existsSync(p)) return p } catch {}
+  }
+  return null
+}
+
+function getCyrillicFontPath() {
+  return findFirstExisting([
+    process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+    '/Library/Fonts/Arial Unicode.ttf',
+  ])
+}
+
+function getTemplatePath() {
+  const p = path.join(__dirname, 'templates', 'certificate_template.pdf')
+  return fs.existsSync(p) ? p : null
+}
+
+async function tryGenerateFromTemplate({ fullName, email, statusLine, isTemp }) {
+  const templatePath = getTemplatePath()
+  if (!templatePath) return null
+  const pdfBytes = fs.readFileSync(templatePath)
+  const pdfDoc = await PDFLibDocument.load(pdfBytes)
+  // Enable embedding of custom TTF fonts (required by pdf-lib)
+  try { pdfDoc.registerFontkit(pdfLibFontkit) } catch {}
+  const pages = pdfDoc.getPages()
+  const page = pages[0]
+
+  let font
+  const fontPath = getCyrillicFontPath()
+  if (fontPath) {
+    const fontBytes = fs.readFileSync(fontPath)
+    font = await pdfDoc.embedFont(fontBytes, { subset: true })
+  } else {
+    // Fallback (no Cyrillic) – better than failing
+    font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+  }
+
+  const { width, height } = page.getSize()
+
+  // Fit text to a maximum width fraction and draw centered
+  function drawCenteredFit(text, y, preferredSize, minSize = 12, maxWidthFrac = 0.8) {
+    const maxWidth = width * maxWidthFrac
+    let size = preferredSize
+    while (size > minSize && font.widthOfTextAtSize(text, size) > maxWidth) size -= 1
+    const textWidth = font.widthOfTextAtSize(text, size)
+    const x = (width - textWidth) / 2
+    page.drawText(text, { x, y, size, font, color: rgb(0.13, 0.13, 0.13) })
+    return size
+  }
+
+  // Relative vertical placement so it looks good in portrait or landscape
+  const yName = Math.round(height * 0.56)
+  const yEmail = Math.round(height * 0.50)
+  const yStatus = Math.round(height * 0.45)
+
+  // Clean, certificate-like lines (no labels for name)
+  drawCenteredFit(fullName, yName, 32, 16, 0.85)
+  if (email) drawCenteredFit(`Email: ${email}`, yEmail, 16, 12, 0.85)
+  if (statusLine) drawCenteredFit(statusLine, yStatus, 14, 10, 0.9)
+
+  const date = new Date().toLocaleDateString()
+  page.drawText(`Дата: ${date}`, { x: 50, y: 50, size: 10, font, color: rgb(0.13, 0.13, 0.13) })
+  page.drawText('AdalAzamat', { x: Math.max(width - 140, 50), y: 50, size: 10, font, color: rgb(0.13, 0.13, 0.13) })
+
+  return await pdfDoc.save()
 }
 
 app.get('/api/health', (req, res) => res.json({ ok: true }))
@@ -146,6 +220,22 @@ app.get('/api/certificate', authMiddleware, async (req, res) => {
     const completedCount = (progress.completedTaskIds || []).length
     if (completedCount < TOTAL_TASKS) return res.status(400).json({ error: 'Not completed' })
 
+  // Prefer template-based generation if a PDF template is provided
+  const templateBytes = await tryGenerateFromTemplate({
+    fullName: user.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName,
+    email,
+    statusLine: `Все задания выполнены (${completedCount}/${TOTAL_TASKS}).`,
+    isTemp: false,
+  })
+  if (templateBytes) {
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Cache-Control', 'no-store')
+    const base = `certificate_${(user.fullName || user.email || 'adalazamat')}`
+    setAttachmentHeaders(res, base)
+    return res.end(Buffer.from(templateBytes))
+  }
+
+  // Fallback to drawn PDF (no template)
   const doc = new PDFDocument({ size: 'A4', margin: 36 })
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Cache-Control', 'no-store')
@@ -154,12 +244,6 @@ app.get('/api/certificate', authMiddleware, async (req, res) => {
 
   doc.pipe(res)
   // Try to use a system font with Cyrillic glyphs; fall back to core fonts
-  function findFirstExisting(paths) {
-    for (const p of paths) {
-      try { if (p && fs.existsSync(p)) return p } catch {}
-    }
-    return null
-  }
   const fontRegular = findFirstExisting([
     process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
     '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
@@ -205,6 +289,21 @@ app.get('/api/certificate/temp', authMiddleware, async (req, res) => {
     const email = req.user.email
     const user = db.data.users.find((u) => u.email === email)
 
+  // Prefer template generation when available
+  const templateBytes = await tryGenerateFromTemplate({
+    fullName: user.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName,
+    email,
+    statusLine: 'Сгенерирован без проверки выполнения заданий (временный).',
+    isTemp: true,
+  })
+  if (templateBytes) {
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Cache-Control', 'no-store')
+    const base = `certificate_temp_${(user.fullName || user.email || 'adalazamat')}`
+    setAttachmentHeaders(res, base)
+    return res.end(Buffer.from(templateBytes))
+  }
+
   const doc = new PDFDocument({ size: 'A4', margin: 36 })
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Cache-Control', 'no-store')
@@ -213,12 +312,6 @@ app.get('/api/certificate/temp', authMiddleware, async (req, res) => {
 
   doc.pipe(res)
 
-    function findFirstExisting(paths) {
-      for (const p of paths) {
-        try { if (p && fs.existsSync(p)) return p } catch {}
-      }
-      return null
-    }
     const fontRegular = findFirstExisting([
       process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
       '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
@@ -262,6 +355,21 @@ app.post('/api/certificate/temp-public', async (req, res) => {
     const name = String(fullName || '').trim() || 'Участник'
     const mail = String(email || '').trim() || 'user@example.com'
 
+  // Prefer template generation when available
+  const templateBytes = await tryGenerateFromTemplate({
+    fullName: name,
+    email: mail,
+    statusLine: 'Сгенерирован без проверки выполнения заданий (временный).',
+    isTemp: true,
+  })
+  if (templateBytes) {
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Cache-Control', 'no-store')
+    const base = `certificate_temp_${name || 'adalazamat'}`
+    setAttachmentHeaders(res, base)
+    return res.end(Buffer.from(templateBytes))
+  }
+
   const doc = new PDFDocument({ size: 'A4', margin: 36 })
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Cache-Control', 'no-store')
@@ -270,12 +378,6 @@ app.post('/api/certificate/temp-public', async (req, res) => {
 
   doc.pipe(res)
 
-    function findFirstExisting(paths) {
-      for (const p of paths) {
-        try { if (p && fs.existsSync(p)) return p } catch {}
-      }
-      return null
-    }
     const fontRegular = findFirstExisting([
       process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
       '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
