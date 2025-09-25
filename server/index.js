@@ -127,19 +127,50 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine, isTemp }) 
     return size
   }
 
-  // Relative vertical placement so it looks good in portrait or landscape
-  const yName = Math.round(height * 0.56)
-  const yEmail = Math.round(height * 0.50)
-  const yStatus = Math.round(height * 0.45)
+  // Draw centered within a right-side content column (fits this template layout better)
+  function drawColumnCenteredFit(text, y, preferredSize, minSize, colLeft, colWidth, maxFrac = 0.96) {
+    const maxWidth = colWidth * maxFrac
+    let size = preferredSize
+    while (size > minSize && font.widthOfTextAtSize(text, size) > maxWidth) size -= 1
+    const textWidth = font.widthOfTextAtSize(text, size)
+    const x = colLeft + (colWidth - textWidth) / 2
+    page.drawText(text, { x, y, size, font, color: rgb(0.13, 0.13, 0.13) })
+    return size
+  }
 
-  // Clean, certificate-like lines (no labels for name)
-  drawCenteredFit(fullName, yName, 32, 16, 0.85)
-  if (email) drawCenteredFit(`Email: ${email}`, yEmail, 16, 12, 0.85)
-  if (statusLine) drawCenteredFit(statusLine, yStatus, 14, 10, 0.9)
+  // Relative vertical placement so it looks good in portrait or landscape
+  // Tuned for the current template (White Green Elegant Certificate Of Appreciation.pdf)
+  // PDF coordinates origin is bottom-left. Smaller fraction -> lower on page.
+  // Slightly nudged up to sit closer to the headings and away from the gold rule.
+  const yName = Math.round(height * 0.498)
+  const yStatus = Math.round(height * 0.432)
+
+  // Right column boundaries (over the white area), tuned for this template
+  // Shifted a touch further right and narrowed for better centering inside the white column.
+  const colLeft = Math.round(width * 0.595)
+  const colWidth = Math.round(width * 0.34)
+
+  // Clean, certificate-like lines (no labels for name, and no email here — email goes in bottom box)
+  drawColumnCenteredFit(fullName, yName, 24, 16, colLeft, colWidth, 0.98)
+  if (statusLine) drawColumnCenteredFit(statusLine, yStatus, 12, 10, colLeft, colWidth, 0.98)
 
   const date = new Date().toLocaleDateString()
-  page.drawText(`Дата: ${date}`, { x: 50, y: 50, size: 10, font, color: rgb(0.13, 0.13, 0.13) })
-  page.drawText('AdalAzamat', { x: Math.max(width - 140, 50), y: 50, size: 10, font, color: rgb(0.13, 0.13, 0.13) })
+  // Place the date centered above the left-bottom line labeled "Дата" on the template
+  const bottomY = Math.round(height * 0.175)
+  const bottomLeftCol = {
+    left: Math.round(width * 0.395),
+    width: Math.round(width * 0.15),
+  }
+  drawColumnCenteredFit(date, bottomY, 12, 10, bottomLeftCol.left, bottomLeftCol.width, 0.95)
+
+  // Also place the email in the bottom-right box labeled "EMAIL"
+  if (email) {
+    const bottomRightCol = {
+      left: Math.round(width * 0.605),
+      width: Math.round(width * 0.19),
+    }
+    drawColumnCenteredFit(email, bottomY, 11, 9, bottomRightCol.left, bottomRightCol.width, 0.95)
+  }
 
   return await pdfDoc.save()
 }
