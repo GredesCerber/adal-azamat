@@ -53,6 +53,23 @@ function authMiddleware(req, res, next) {
   }
 }
 
+// Build a safe Content-Disposition header with ASCII filename and RFC 5987 utf-8 filename*
+function setAttachmentHeaders(res, suggestedBaseName) {
+  // Ensure we only put ASCII in filename= to satisfy Node's header validation
+  const ascii = String(suggestedBaseName || 'adalazamat')
+    .normalize('NFKD')
+    .replace(/[^\x20-\x7E]/g, '') // strip non-ASCII
+    .replace(/[^A-Za-z0-9._-]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '') || 'adalazamat'
+
+  const utf8 = String(suggestedBaseName || 'adalazamat')
+  const fileNameAscii = `${ascii}.pdf`
+  // Keep header ASCII-only and unquoted to satisfy Node's validation
+  const dispo = `attachment; filename=${fileNameAscii}`
+  res.setHeader('Content-Disposition', dispo)
+}
+
 app.get('/api/health', (req, res) => res.json({ ok: true }))
 
 app.post('/api/auth/register', async (req, res) => {
@@ -121,23 +138,52 @@ app.post('/api/progress', authMiddleware, async (req, res) => {
 })
 
 app.get('/api/certificate', authMiddleware, async (req, res) => {
-  await db.read()
-  const email = req.user.email
-  const user = db.data.users.find((u) => u.email === email)
-  const progress = db.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
-  const completedCount = (progress.completedTaskIds || []).length
-  if (completedCount < TOTAL_TASKS) return res.status(400).json({ error: 'Not completed' })
+  try {
+    await db.read()
+    const email = req.user.email
+    const user = db.data.users.find((u) => u.email === email)
+    const progress = db.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
+    const completedCount = (progress.completedTaskIds || []).length
+    if (completedCount < TOTAL_TASKS) return res.status(400).json({ error: 'Not completed' })
 
   const doc = new PDFDocument({ size: 'A4', margin: 36 })
-  res.setHeader('Content-Type', 'application/pdf')
-  const safe = (user.fullName || user.email).replace(/[^a-zA-Z0-9-_а-яА-ЯёЁ\s]/g, '').trim().replace(/\s+/g, '_')
-  res.setHeader('Content-Disposition', `attachment; filename="certificate_${safe || 'adalazamat'}.pdf"`)
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Cache-Control', 'no-store')
+  const base = `certificate_${(user.fullName || user.email || 'adalazamat')}`
+  setAttachmentHeaders(res, base)
 
   doc.pipe(res)
+  // Try to use a system font with Cyrillic glyphs; fall back to core fonts
+  function findFirstExisting(paths) {
+    for (const p of paths) {
+      try { if (p && fs.existsSync(p)) return p } catch {}
+    }
+    return null
+  }
+  const fontRegular = findFirstExisting([
+    process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+    '/Library/Fonts/Arial Unicode.ttf',
+  ])
+  const fontBold = findFirstExisting([
+    process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arialbd.ttf' : null,
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+  ])
+
+  // Register fonts if available
+  if (fontRegular) try { doc.registerFont('Regular', fontRegular) } catch {}
+  if (fontBold) try { doc.registerFont('Bold', fontBold) } catch {}
+
   doc.rect(0, 0, doc.page.width, doc.page.height).fill('#FAF8F0')
-  doc.fillColor('#222').fontSize(28).font('Helvetica-Bold').text('СЕРТИФИКАТ', { align: 'center', paragraphGap: 8 })
-  doc.moveDown(0.3).font('Helvetica').fontSize(16).text('о прохождении онлайн-курса «Адал азамат»', { align: 'center' })
+  doc.fillColor('#222').fontSize(28)
+  if (doc._fontFamilies?.Bold) doc.font('Bold'); else doc.font('Helvetica-Bold')
+  doc.text('СЕРТИФИКАТ', { align: 'center', paragraphGap: 8 })
+  doc.moveDown(0.3)
+  if (doc._fontFamilies?.Regular) doc.font('Regular'); else doc.font('Helvetica')
+  doc.fontSize(16).text('о прохождении онлайн-курса «Адал азамат»', { align: 'center' })
   doc.moveDown(1)
+  if (doc._fontFamilies?.Regular) doc.font('Regular'); else doc.font('Helvetica')
   doc.fontSize(18).text(`ФИО: ${user.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName}`, { align: 'center' })
   doc.fontSize(12).moveDown(0.2).text(`Email: ${email}`, { align: 'center' })
   doc.moveDown(0.5).text(`Все задания выполнены (${completedCount}/${TOTAL_TASKS}).`, { align: 'center' })
@@ -145,7 +191,124 @@ app.get('/api/certificate', authMiddleware, async (req, res) => {
   const date = new Date().toLocaleDateString()
   doc.fontSize(10).text(`Дата: ${date}`, 36, doc.page.height - 60)
   doc.text('AdalAzamat', doc.page.width - 36, doc.page.height - 60, { align: 'right' })
-  doc.end()
+    doc.end()
+  } catch (e) {
+    console.error('Certificate generation error:', e)
+    if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
+  }
+})
+
+// Temporary certificate (no completion requirement)
+app.get('/api/certificate/temp', authMiddleware, async (req, res) => {
+  try {
+    await db.read()
+    const email = req.user.email
+    const user = db.data.users.find((u) => u.email === email)
+
+  const doc = new PDFDocument({ size: 'A4', margin: 36 })
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Cache-Control', 'no-store')
+  const base = `certificate_temp_${(user.fullName || user.email || 'adalazamat')}`
+  setAttachmentHeaders(res, base)
+
+  doc.pipe(res)
+
+    function findFirstExisting(paths) {
+      for (const p of paths) {
+        try { if (p && fs.existsSync(p)) return p } catch {}
+      }
+      return null
+    }
+    const fontRegular = findFirstExisting([
+      process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+      '/Library/Fonts/Arial Unicode.ttf',
+    ])
+    const fontBold = findFirstExisting([
+      process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arialbd.ttf' : null,
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    ])
+
+  if (fontRegular) try { doc.registerFont('Regular', fontRegular) } catch {}
+  if (fontBold) try { doc.registerFont('Bold', fontBold) } catch {}
+
+  doc.rect(0, 0, doc.page.width, doc.page.height).fill('#FAF8F0')
+  doc.fillColor('#222').fontSize(28)
+  if (doc._fontFamilies?.Bold) doc.font('Bold'); else doc.font('Helvetica-Bold')
+    doc.text('СЕРТИФИКАТ (ВРЕМЕННЫЙ)', { align: 'center', paragraphGap: 8 })
+
+  if (doc._fontFamilies?.Regular) doc.font('Regular'); else doc.font('Helvetica')
+    doc.fontSize(16).text('о прохождении онлайн-курса «Адал азамат»', { align: 'center' })
+    doc.moveDown(1)
+  doc.fontSize(18).text(`ФИО: ${user.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName}`, { align: 'center' })
+  doc.fontSize(12).moveDown(0.2).text(`Email: ${email}`, { align: 'center' })
+    doc.moveDown(0.5).text('Сгенерирован без проверки выполнения заданий (временный).', { align: 'center' })
+
+    const date = new Date().toLocaleDateString()
+    doc.fontSize(10).text(`Дата: ${date}`, 36, doc.page.height - 60)
+    doc.text('AdalAzamat', doc.page.width - 36, doc.page.height - 60, { align: 'right' })
+    doc.end()
+  } catch (e) {
+    console.error('Temp certificate generation error:', e)
+    if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
+  }
+})
+
+// Public temporary certificate (no auth) — accepts JSON { fullName, email }
+app.post('/api/certificate/temp-public', async (req, res) => {
+  try {
+    const { fullName = '', email = '' } = req.body || {}
+    const name = String(fullName || '').trim() || 'Участник'
+    const mail = String(email || '').trim() || 'user@example.com'
+
+  const doc = new PDFDocument({ size: 'A4', margin: 36 })
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Cache-Control', 'no-store')
+  const base = `certificate_temp_${name || 'adalazamat'}`
+  setAttachmentHeaders(res, base)
+
+  doc.pipe(res)
+
+    function findFirstExisting(paths) {
+      for (const p of paths) {
+        try { if (p && fs.existsSync(p)) return p } catch {}
+      }
+      return null
+    }
+    const fontRegular = findFirstExisting([
+      process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+      '/Library/Fonts/Arial Unicode.ttf',
+    ])
+    const fontBold = findFirstExisting([
+      process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arialbd.ttf' : null,
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    ])
+
+  if (fontRegular) try { doc.registerFont('Regular', fontRegular) } catch {}
+  if (fontBold) try { doc.registerFont('Bold', fontBold) } catch {}
+
+  doc.rect(0, 0, doc.page.width, doc.page.height).fill('#FAF8F0')
+  doc.fillColor('#222').fontSize(28)
+  if (doc._fontFamilies?.Bold) doc.font('Bold'); else doc.font('Helvetica-Bold')
+    doc.text('СЕРТИФИКАТ (ВРЕМЕННЫЙ)', { align: 'center', paragraphGap: 8 })
+  if (doc._fontFamilies?.Regular) doc.font('Regular'); else doc.font('Helvetica')
+    doc.fontSize(16).text('о прохождении онлайн-курса «Адал азамат»', { align: 'center' })
+    doc.moveDown(1)
+    doc.fontSize(18).text(`ФИО: ${name}`, { align: 'center' })
+    doc.fontSize(12).moveDown(0.2).text(`Email: ${mail}`, { align: 'center' })
+    doc.moveDown(0.5).text('Сгенерирован без проверки выполнения заданий (временный).', { align: 'center' })
+
+    const date = new Date().toLocaleDateString()
+    doc.fontSize(10).text(`Дата: ${date}`, 36, doc.page.height - 60)
+    doc.text('AdalAzamat', doc.page.width - 36, doc.page.height - 60, { align: 'right' })
+    doc.end()
+  } catch (e) {
+    console.error('Temp public certificate generation error:', e)
+    if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
+  }
 })
 
 app.listen(PORT, '127.0.0.1', () => {

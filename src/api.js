@@ -14,7 +14,10 @@ function getToken() {
 
 async function request(path, options = {}) {
   const headers = new Headers(options.headers || {})
-  headers.set('Content-Type', 'application/json')
+  // Only set JSON content-type when sending a body
+  if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
   const token = getToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const res = await fetch(base + path, { ...options, headers })
@@ -41,4 +44,6 @@ export const api = {
   getProgress: () => request('/api/progress'),
   saveProgress: (payload) => request('/api/progress', { method: 'POST', body: JSON.stringify(payload) }),
   getCertificate: () => request('/api/certificate'),
+  getTempCertificate: () => request('/api/certificate/temp'),
+  getTempCertificatePublic: (payload) => request('/api/certificate/temp-public', { method: 'POST', body: JSON.stringify(payload) }),
 }

@@ -29,19 +29,25 @@ export default function Certificate() {
 
   const generate = async () => {
     if (!user) return
-    // Prefer server-side certificate when API configured
-    if (import.meta.env.VITE_API_URL) {
-      try {
-        const res = await api.getCertificate()
-        const blob = await res.blob()
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = filename
-        a.click()
-        setTimeout(() => URL.revokeObjectURL(url), 2000)
+    // Всегда пробуем серверный сертификат (через /api прокси или VITE_API_URL)
+    try {
+      const res = await api.getCertificate()
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 2000)
+      return
+    } catch (e) {
+      // Если сервер ответил ошибкой (например, задания не выполнены) — не обходим её
+      if (e && e.status) {
+        const msg = e.data?.error || 'Не удалось сгенерировать сертификат на сервере.'
+        alert(msg)
         return
-      } catch {}
+      }
+      // Если сеть недоступна — упадём в клиентский fallback ниже
     }
     const { jsPDF } = await import('jspdf')
     const doc = new jsPDF({ unit: 'pt', format: 'a4' })
@@ -64,8 +70,8 @@ export default function Certificate() {
     doc.text('о прохождении онлайн-курса «Адал азамат»', w / 2, 150, { align: 'center' })
 
     // Name and email
-  doc.setFontSize(18)
-  doc.text(`ФИО: ${displayName}`, w / 2, 220, { align: 'center' })
+    doc.setFontSize(18)
+    doc.text(`ФИО: ${displayName}`, w / 2, 220, { align: 'center' })
     doc.setFontSize(14)
     doc.text(`Email: ${user.email}`, w / 2, 250, { align: 'center' })
 
@@ -82,6 +88,40 @@ export default function Certificate() {
     doc.save(filename)
   }
 
+  // Временная кнопка: скачать сертификат без проверки прогресса (серверный PDF с кириллицей)
+  const generateTemp = async () => {
+    if (!user) return
+    try {
+      const res = await api.getTempCertificate()
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename.replace(/^certificate_/, 'certificate_temp_')
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 2000)
+    } catch (e) {
+      if (e?.status === 401) {
+        // без авторизации воспользуемся публичным эндпоинтом
+        try {
+          const res = await api.getTempCertificatePublic({ fullName: displayName, email: user.email })
+          const blob = await res.blob()
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = filename.replace(/^certificate_/, 'certificate_temp_')
+          a.click()
+          setTimeout(() => URL.revokeObjectURL(url), 2000)
+          return
+        } catch (e2) {
+          alert(e2?.data?.error || 'Не удалось получить временный сертификат (публичный эндпоинт)')
+          return
+        }
+      }
+      alert(e?.data?.error || 'Не удалось получить временный сертификат')
+    }
+  }
+
   return (
     <section className="max-w-xl mx-auto">
       <h2 className="text-2xl font-semibold mb-2">{t('certificate.title')}</h2>
@@ -93,13 +133,25 @@ export default function Certificate() {
             {t('certificate.status', { done: String(completedCount), total: String(TOTAL_TASKS) })}
           </p>
           {!allDone ? (
-            <div className="p-3 rounded bg-yellow-50 text-yellow-900 border border-yellow-200">
-              {t('certificate.notReady')}
+            <div>
+              <div className="p-3 rounded bg-yellow-50 text-yellow-900 border border-yellow-200 mb-3">
+                {t('certificate.notReady')}
+              </div>
+              {/* Временная кнопка — без проверки */}
+              <button onClick={generateTemp} className="inline-flex items-center justify-center rounded-md bg-slate-600 px-4 py-2 text-white text-sm font-medium hover:bg-slate-700">
+                Скачать временный сертификат (без проверки)
+              </button>
             </div>
           ) : (
-            <button onClick={generate} className="inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-2 text-white text-sm font-medium hover:bg-green-700">
-              {t('certificate.download')}
-            </button>
+            <div className="flex flex-col items-start gap-2">
+              <button onClick={generate} className="inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-2 text-white text-sm font-medium hover:bg-green-700">
+                {t('certificate.download')}
+              </button>
+              {/* Временная кнопка — под основной */}
+              <button onClick={generateTemp} className="inline-flex items-center justify-center rounded-md bg-slate-600 px-4 py-2 text-white text-sm font-medium hover:bg-slate-700">
+                Скачать временный сертификат (без проверки)
+              </button>
+            </div>
           )}
         </div>
       )}
