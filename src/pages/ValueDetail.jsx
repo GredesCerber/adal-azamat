@@ -10,10 +10,6 @@ export default function ValueDetail() {
   const { setLastPath } = useProgress()
   const value = getValueBySlug(slug)
 
-  useEffect(() => {
-    setLastPath(`/values/${slug}`)
-  }, [setLastPath, slug])
-
   if (!value) {
     return (
       <section>
@@ -25,33 +21,24 @@ export default function ValueDetail() {
     )
   }
 
-  const examples = value.examples[lang] || []
+  const examples = value.examples[lang] || [];
 
   return (
-    <section>
-      <h2 className="text-2xl font-semibold">{value.title[lang]}</h2>
-      <p className="mt-3 text-slate-700 max-w-3xl">{value.summary[lang]}</p>
-
-      {value.description && value.description[lang] && (
-        <details className="mt-6 max-w-3xl" open>
-          <summary className="cursor-pointer text-base font-semibold text-red-700 select-none mb-2">Подробнее</summary>
-          <div className="mt-2 whitespace-pre-line text-slate-800 bg-slate-50 rounded p-4">
+    <section className="flex justify-center items-start min-h-[60vh] bg-gradient-to-br from-green-50 to-white py-10 px-2">
+      <div className="w-full max-w-2xl border-2 border-green-200 rounded-2xl bg-white shadow-lg p-8 relative">
+        <Link
+          to="/values"
+          className="absolute -top-5 left-4 inline-flex items-center rounded-full bg-red-600 px-5 py-2 text-white text-base font-semibold shadow hover:bg-red-700 transition"
+          style={{ transform: 'translateY(-50%)' }}
+        >
+          {'< Назад'}
+        </Link>
+        <h2 className="text-3xl font-bold text-green-800 mb-6 text-center drop-shadow-sm">{value.title[lang]}</h2>
+        {value.description && value.description[lang] && (
+          <div className="text-lg leading-relaxed text-slate-800 whitespace-pre-line bg-green-50 rounded-xl p-6 shadow-inner">
             {value.description[lang]}
           </div>
-        </details>
-      )}
-
-      <h3 className="mt-6 text-xl font-semibold">{t('value.examples')}</h3>
-      <ul className="mt-2 list-disc pl-5 space-y-1 marker:text-brand-blue">
-        {examples.map((ex, idx) => (
-          <li key={idx}>{ex}</li>
-        ))}
-      </ul>
-
-      <div className="mt-6">
-        <Link to="/values" className="inline-flex items-center justify-center rounded-md bg-slate-100 px-4 py-2 text-slate-800 text-sm font-medium hover:bg-slate-200">
-          {t('value.back')}
-        </Link>
+        )}
       </div>
     </section>
   )
