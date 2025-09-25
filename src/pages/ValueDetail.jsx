@@ -35,8 +35,20 @@ export default function ValueDetail() {
         </Link>
         <h2 className="text-3xl font-bold text-green-800 mb-6 text-center drop-shadow-sm">{value.title[lang]}</h2>
         {value.description && value.description[lang] && (
-          <div className="text-lg leading-relaxed text-slate-800 whitespace-pre-line bg-green-50 rounded-xl p-6 shadow-inner">
-            {value.description[lang]}
+          <div className="bg-green-50 rounded-xl p-6 shadow-inner">
+            {value.description[lang]
+              .split(/\n{2,}/)
+              .map((para, idx) => (
+                <p
+                  key={idx}
+                  className={
+                    'mb-5 last:mb-0' +
+                    (idx === 0 ? ' text-xl font-semibold text-green-900' : '')
+                  }
+                >
+                  {para}
+                </p>
+              ))}
           </div>
         )}
       </div>
