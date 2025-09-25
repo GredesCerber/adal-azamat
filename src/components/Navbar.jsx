@@ -19,8 +19,10 @@ export default function Navbar() {
   const isKK = lang === 'kk'
 
   const linkClass = ({ isActive }) =>
-    `block whitespace-nowrap px-2 ${isKK ? 'md:px-2.5' : 'md:px-3'} py-1.5 md:py-2 rounded-md ${isKK ? 'text-[12.5px] md:text-sm' : 'text-sm'} font-medium tracking-tight no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-red-600 ${
-      isActive ? 'text-white bg-red-600' : 'text-slate-700 hover:text-white hover:bg-red-700'
+    `block whitespace-nowrap px-2 ${isKK ? 'md:px-2.5' : 'md:px-3'} py-1.5 md:py-2 rounded-md ${isKK ? 'text-[12.5px] md:text-sm' : 'text-sm'} font-medium tracking-tight no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-500 transition-colors duration-200 ${
+      isActive
+        ? 'text-white bg-emerald-600 shadow-md'
+        : 'text-emerald-900 bg-emerald-100 hover:bg-emerald-500 hover:text-white hover:shadow-lg'
     }`
 
   // Prefetch route chunks on hover to speed up navigation
@@ -74,7 +76,7 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <NavLink
               to="/certificate"
-              className={({ isActive }) => `${isActive ? 'bg-red-600 text-white' : 'text-slate-700 hover:text-white hover:bg-red-700'} whitespace-nowrap px-2 ${isKK ? 'md:px-2.5' : 'md:px-3'} py-1.5 md:py-2 rounded-md text-sm font-medium`}
+              className={({ isActive }) => `${isActive ? 'bg-emerald-600 text-white shadow-md' : 'text-emerald-900 bg-emerald-100 hover:bg-emerald-500 hover:text-white hover:shadow-lg'} whitespace-nowrap px-2 ${isKK ? 'md:px-2.5' : 'md:px-3'} py-1.5 md:py-2 rounded-md text-sm font-medium transition-colors duration-200`}
               onMouseEnter={() => handlePrefetch('/certificate')}
               onFocus={() => handlePrefetch('/certificate')}
               onClick={() => setOpen(false)}
