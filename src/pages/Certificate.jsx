@@ -49,43 +49,7 @@ export default function Certificate() {
       }
       // Если сеть недоступна — упадём в клиентский fallback ниже
     }
-    const { jsPDF } = await import('jspdf')
-    const doc = new jsPDF({ unit: 'pt', format: 'a4' })
-    const w = doc.internal.pageSize.getWidth()
-    const h = doc.internal.pageSize.getHeight()
-
-    // Background frame
-    doc.setFillColor(250, 248, 240)
-    doc.rect(36, 36, w - 72, h - 72, 'F')
-
-    // Title
-    doc.setTextColor(40, 40, 40)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(28)
-    doc.text('СЕРТИФИКАТ', w / 2, 120, { align: 'center' })
-
-    // Subtitle
-    doc.setFontSize(16)
-    doc.setFont('helvetica', 'normal')
-    doc.text('о прохождении онлайн-курса «Адал азамат»', w / 2, 150, { align: 'center' })
-
-    // Name and email
-    doc.setFontSize(18)
-    doc.text(`ФИО: ${displayName}`, w / 2, 220, { align: 'center' })
-    doc.setFontSize(14)
-    doc.text(`Email: ${user.email}`, w / 2, 250, { align: 'center' })
-
-    // Statement
-    doc.setFontSize(12)
-    doc.text(`Все задания выполнены (${completedCount}/${TOTAL_TASKS}).`, w / 2, 290, { align: 'center' })
-
-    // Footer
-    const date = new Date().toLocaleDateString()
-    doc.setFontSize(10)
-    doc.text(`Дата: ${date}`, 60, h - 60)
-    doc.text('AdalAzamat', w - 60, h - 60, { align: 'right' })
-
-    doc.save(filename)
+  alert('Сервер недоступен и локальный fallback отключён. Повторите позже.')
   }
 
   // Временная кнопка: скачать сертификат без проверки прогресса (серверный PDF с кириллицей)

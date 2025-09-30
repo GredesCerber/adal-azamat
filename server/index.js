@@ -4,7 +4,6 @@ import cors from 'cors'
 import morgan from 'morgan'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
-import PDFDocument from 'pdfkit'
 import { PDFDocument as PDFLibDocument, StandardFonts, rgb } from 'pdf-lib'
 import pdfLibFontkit from '@pdf-lib/fontkit'
 import { Low } from 'lowdb'
@@ -248,48 +247,7 @@ app.get('/api/certificate', authMiddleware, async (req, res) => {
     setAttachmentHeaders(res, base)
     return res.end(Buffer.from(templateBytes))
   }
-
-  // Fallback to drawn PDF (no template)
-  const doc = new PDFDocument({ size: 'A4', margin: 36 })
-    res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Cache-Control', 'no-store')
-  const base = `certificate_${(user.fullName || user.email || 'adalazamat')}`
-  setAttachmentHeaders(res, base)
-
-  doc.pipe(res)
-  // Try to use a system font with Cyrillic glyphs; fall back to core fonts
-  const fontRegular = findFirstExisting([
-    process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
-    '/Library/Fonts/Arial Unicode.ttf',
-  ])
-  const fontBold = findFirstExisting([
-    process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arialbd.ttf' : null,
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-  ])
-
-  // Register fonts if available
-  if (fontRegular) try { doc.registerFont('Regular', fontRegular) } catch {}
-  if (fontBold) try { doc.registerFont('Bold', fontBold) } catch {}
-
-  doc.rect(0, 0, doc.page.width, doc.page.height).fill('#FAF8F0')
-  doc.fillColor('#222').fontSize(28)
-  if (doc._fontFamilies?.Bold) doc.font('Bold'); else doc.font('Helvetica-Bold')
-  doc.text('СЕРТИФИКАТ', { align: 'center', paragraphGap: 8 })
-  doc.moveDown(0.3)
-  if (doc._fontFamilies?.Regular) doc.font('Regular'); else doc.font('Helvetica')
-  doc.fontSize(16).text('о прохождении онлайн-курса «Адал азамат»', { align: 'center' })
-  doc.moveDown(1)
-  if (doc._fontFamilies?.Regular) doc.font('Regular'); else doc.font('Helvetica')
-  doc.fontSize(18).text(`ФИО: ${user.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName}`, { align: 'center' })
-  doc.fontSize(12).moveDown(0.2).text(`Email: ${email}`, { align: 'center' })
-  doc.moveDown(0.5).text(`Все задания выполнены (${completedCount}/${TOTAL_TASKS}).`, { align: 'center' })
-  doc.moveDown(5)
-  const date = new Date().toLocaleDateString()
-  doc.fontSize(10).text(`Дата: ${date}`, 36, doc.page.height - 60)
-  doc.text('AdalAzamat', doc.page.width - 36, doc.page.height - 60, { align: 'right' })
-    doc.end()
+  return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
   } catch (e) {
     console.error('Certificate generation error:', e)
     if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
@@ -317,45 +275,7 @@ app.get('/api/certificate/temp', authMiddleware, async (req, res) => {
     setAttachmentHeaders(res, base)
     return res.end(Buffer.from(templateBytes))
   }
-
-  const doc = new PDFDocument({ size: 'A4', margin: 36 })
-    res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Cache-Control', 'no-store')
-  const base = `certificate_temp_${(user.fullName || user.email || 'adalazamat')}`
-  setAttachmentHeaders(res, base)
-
-  doc.pipe(res)
-
-    const fontRegular = findFirstExisting([
-      process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
-      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
-      '/Library/Fonts/Arial Unicode.ttf',
-    ])
-    const fontBold = findFirstExisting([
-      process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arialbd.ttf' : null,
-      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-    ])
-
-  if (fontRegular) try { doc.registerFont('Regular', fontRegular) } catch {}
-  if (fontBold) try { doc.registerFont('Bold', fontBold) } catch {}
-
-  doc.rect(0, 0, doc.page.width, doc.page.height).fill('#FAF8F0')
-  doc.fillColor('#222').fontSize(28)
-  if (doc._fontFamilies?.Bold) doc.font('Bold'); else doc.font('Helvetica-Bold')
-    doc.text('СЕРТИФИКАТ (ВРЕМЕННЫЙ)', { align: 'center', paragraphGap: 8 })
-
-  if (doc._fontFamilies?.Regular) doc.font('Regular'); else doc.font('Helvetica')
-    doc.fontSize(16).text('о прохождении онлайн-курса «Адал азамат»', { align: 'center' })
-    doc.moveDown(1)
-  doc.fontSize(18).text(`ФИО: ${user.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName}`, { align: 'center' })
-  doc.fontSize(12).moveDown(0.2).text(`Email: ${email}`, { align: 'center' })
-    doc.moveDown(0.5).text('Сгенерирован без проверки выполнения заданий (временный).', { align: 'center' })
-
-    const date = new Date().toLocaleDateString()
-    doc.fontSize(10).text(`Дата: ${date}`, 36, doc.page.height - 60)
-    doc.text('AdalAzamat', doc.page.width - 36, doc.page.height - 60, { align: 'right' })
-    doc.end()
+  return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
   } catch (e) {
     console.error('Temp certificate generation error:', e)
     if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
@@ -383,44 +303,7 @@ app.post('/api/certificate/temp-public', async (req, res) => {
     setAttachmentHeaders(res, base)
     return res.end(Buffer.from(templateBytes))
   }
-
-  const doc = new PDFDocument({ size: 'A4', margin: 36 })
-    res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Cache-Control', 'no-store')
-  const base = `certificate_temp_${name || 'adalazamat'}`
-  setAttachmentHeaders(res, base)
-
-  doc.pipe(res)
-
-    const fontRegular = findFirstExisting([
-      process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
-      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
-      '/Library/Fonts/Arial Unicode.ttf',
-    ])
-    const fontBold = findFirstExisting([
-      process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arialbd.ttf' : null,
-      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-    ])
-
-  if (fontRegular) try { doc.registerFont('Regular', fontRegular) } catch {}
-  if (fontBold) try { doc.registerFont('Bold', fontBold) } catch {}
-
-  doc.rect(0, 0, doc.page.width, doc.page.height).fill('#FAF8F0')
-  doc.fillColor('#222').fontSize(28)
-  if (doc._fontFamilies?.Bold) doc.font('Bold'); else doc.font('Helvetica-Bold')
-    doc.text('СЕРТИФИКАТ (ВРЕМЕННЫЙ)', { align: 'center', paragraphGap: 8 })
-  if (doc._fontFamilies?.Regular) doc.font('Regular'); else doc.font('Helvetica')
-    doc.fontSize(16).text('о прохождении онлайн-курса «Адал азамат»', { align: 'center' })
-    doc.moveDown(1)
-    doc.fontSize(18).text(`ФИО: ${name}`, { align: 'center' })
-    doc.fontSize(12).moveDown(0.2).text(`Email: ${mail}`, { align: 'center' })
-    doc.moveDown(0.5).text('Сгенерирован без проверки выполнения заданий (временный).', { align: 'center' })
-
-    const date = new Date().toLocaleDateString()
-    doc.fontSize(10).text(`Дата: ${date}`, 36, doc.page.height - 60)
-    doc.text('AdalAzamat', doc.page.width - 36, doc.page.height - 60, { align: 'right' })
-    doc.end()
+  return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
   } catch (e) {
     console.error('Temp public certificate generation error:', e)
     if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
