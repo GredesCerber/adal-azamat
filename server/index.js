@@ -37,6 +37,17 @@ app.use(morgan('dev'))
 
 const allowedDomains = ['gmail.com', 'mail.ru']
 
+// === Certificate absolute coordinates (points) ===
+// A4 page (portrait) ~ width 595pt, height 842pt. Adjust these x/y numbers directly.
+// All drawing is left-aligned from x. Auto-fit will shrink font if text exceeds maxWidth.
+// To fine tune: change x/y or maxWidth; no fractions/dx math needed.
+const CERT_COORDS = {
+  name:   { x: 410, y: 260, size: 24, min: 16, maxWidth: 210 },  // ФИО
+  status: { x: 410, y: 240, size: 12, min: 10, maxWidth: 210 },  // статус строка
+  date:   { x: 390, y: 125, size: 12, min: 10, maxWidth: 100 },  // дата над линией "Дата"
+  email:  { x: 610, y: 125, size: 11, min: 9,  maxWidth: 120 },  // email над линией "EMAIL"
+}
+
 function publicUser(u) {
   const { id, email, fullName, firstName, lastName, patronymic } = u
   return { id, email, fullName, firstName, lastName, patronymic }
@@ -128,49 +139,21 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine, isTemp }) 
   }
 
   // Draw centered within a right-side content column (fits this template layout better)
-  function drawColumnCenteredFit(text, y, preferredSize, minSize, colLeft, colWidth, maxFrac = 0.96) {
-    const maxWidth = colWidth * maxFrac
-    let size = preferredSize
-    while (size > minSize && font.widthOfTextAtSize(text, size) > maxWidth) size -= 1
-    const textWidth = font.widthOfTextAtSize(text, size)
-    const x = colLeft + (colWidth - textWidth) / 2
-    page.drawText(text, { x, y, size, font, color: rgb(0.13, 0.13, 0.13) })
-    return size
+  function drawAutoFit(text, cfg) {
+    if (!text) return
+    const { x, y, size, min, maxWidth } = cfg
+    let s = size
+    while (s > min && font.widthOfTextAtSize(text, s) > maxWidth) s -= 1
+    page.drawText(text, { x, y, size: s, font, color: rgb(0.13, 0.13, 0.13) })
   }
 
-  // Relative vertical placement so it looks good in portrait or landscape
-  // Tuned for the current template (White Green Elegant Certificate Of Appreciation.pdf)
-  // PDF coordinates origin is bottom-left. Smaller fraction -> lower on page.
-  // Slightly nudged up to sit closer to the headings and away from the gold rule.
-  const yName = Math.round(height * 0.498)
-  const yStatus = Math.round(height * 0.432)
-
-  // Right column boundaries (over the white area), tuned for this template
-  // Shifted a touch further right and narrowed for better centering inside the white column.
-  const colLeft = Math.round(width * 0.595)
-  const colWidth = Math.round(width * 0.34)
-
-  // Clean, certificate-like lines (no labels for name, and no email here — email goes in bottom box)
-  drawColumnCenteredFit(fullName, yName, 24, 16, colLeft, colWidth, 0.98)
-  if (statusLine) drawColumnCenteredFit(statusLine, yStatus, 12, 10, colLeft, colWidth, 0.98)
+  // Draw values with explicit coordinates
+  drawAutoFit(fullName, CERT_COORDS.name)
+  if (statusLine) drawAutoFit(statusLine, CERT_COORDS.status)
 
   const date = new Date().toLocaleDateString()
-  // Place the date centered above the left-bottom line labeled "Дата" on the template
-  const bottomY = Math.round(height * 0.175)
-  const bottomLeftCol = {
-    left: Math.round(width * 0.395),
-    width: Math.round(width * 0.15),
-  }
-  drawColumnCenteredFit(date, bottomY, 12, 10, bottomLeftCol.left, bottomLeftCol.width, 0.95)
-
-  // Also place the email in the bottom-right box labeled "EMAIL"
-  if (email) {
-    const bottomRightCol = {
-      left: Math.round(width * 0.605),
-      width: Math.round(width * 0.19),
-    }
-    drawColumnCenteredFit(email, bottomY, 11, 9, bottomRightCol.left, bottomRightCol.width, 0.95)
-  }
+  drawAutoFit(date, CERT_COORDS.date)
+  if (email) drawAutoFit(email, CERT_COORDS.email)
 
   return await pdfDoc.save()
 }
