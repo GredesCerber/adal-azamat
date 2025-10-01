@@ -81,6 +81,7 @@ const translations = {
       status: ({ done, total }) => `Прогресс: ${done}/${total}`,
       notReady: 'Сначала завершите все задания курса.',
       download: 'Скачать сертификат (PDF)',
+      preview: 'Предварительный сертификат',
     },
     notFound: {
       title: 'Страница не найдена',
@@ -160,6 +161,7 @@ const translations = {
       status: ({ done, total }) => `Прогресс: ${done}/${total}`,
       notReady: 'Алдымен барлық тапсырмаларды аяқтаңыз.',
       download: 'Сертификатты жүктеу (PDF)',
+      preview: 'Алдын-ала сертификат',
     },
     notFound: {
       title: 'Бет табылмады',

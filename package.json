@@ -7,7 +7,7 @@
     "dev": "vite",
     "client:dev": "vite",
     "predev:all": "npm run favicons",
-    "dev:all": "concurrently -n server,client -c blue,green \"node scripts/dev-server.js\" \"vite\"",
+  "dev:all": "npx kill-port 4000 && concurrently -n server,client -c blue,green \"npm --prefix server run dev\" \"vite\"",
     "dev:full": "npm run dev:all",
     "tunnel": "ngrok http 5173 --host-header=localhost:5173",
     "prebuild": "npm run favicons",
@@ -35,7 +35,8 @@
     "rollup-plugin-visualizer": "^5.12.0",
     "sharp": "^0.33.4",
     "tailwindcss": "^3.4.10",
-    "vite": "^5.4.2",
+  "vite": "^5.4.2",
+  "kill-port": "^2.0.1",
     "vite-plugin-compression": "^0.5.1"
   }
 }

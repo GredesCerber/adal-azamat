@@ -1,0 +1,115 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { PDFDocument as PDFLibDocument } from 'pdf-lib'
+import pdfLibFontkit from '@pdf-lib/fontkit'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+const CERT_COORDS = {
+  name:   { x: 410, y: 260, size: 24, min: 16, maxWidth: 210 },
+  status: { x: 410, y: 240, size: 12, min: 10, maxWidth: 210 },
+  date:   { x: 390, y: 125, size: 12, min: 10, maxWidth: 100 },
+  email:  { x: 610, y: 125, size: 11, min: 9,  maxWidth: 120 },
+}
+
+function setAttachmentHeaders(res, baseName) {
+  let ascii = (baseName || 'certificate').toString().normalize('NFKD')
+    .replace(/[^\w\-\s\.]+/g, '_')
+    .replace(/\s+/g, '_')
+    .slice(0, 64) || 'certificate'
+  if (!ascii.toLowerCase().endsWith('.pdf')) ascii += '.pdf'
+  res.setHeader('Content-Disposition', `attachment; filename="${ascii}"`)
+}
+
+async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
+  try {
+    const templatePath = path.join(__dirname, 'templates', 'certificate_template.pdf')
+    if (!fs.existsSync(templatePath)) return null
+    const pdfBytes = fs.readFileSync(templatePath)
+    const pdfDoc = await PDFLibDocument.load(pdfBytes)
+    pdfDoc.registerFontkit(pdfLibFontkit)
+
+    const candidateFontPaths = [
+      'C:/Windows/Fonts/arial.ttf',
+      'C:/Windows/Fonts/ARIAL.TTF',
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+      path.join(__dirname, 'templates', 'DejaVuSans.ttf'),
+    ]
+    let fontBytes = null
+    for (const p of candidateFontPaths) {
+      try { if (fs.existsSync(p)) { fontBytes = fs.readFileSync(p); break } } catch {}
+    }
+    const pages = pdfDoc.getPages()
+    const page = pages[0]
+    const font = fontBytes ? await pdfDoc.embedFont(fontBytes, { subset: true }) : null
+
+    function drawAuto({ text, cfg }) {
+      if (!text) return
+      const { x, y, size, min, maxWidth } = cfg
+      let fontSize = size
+      const measure = (s) => font ? font.widthOfTextAtSize(s, fontSize) : 0
+      while (maxWidth && font && measure(text) > maxWidth && fontSize > (min || 8)) fontSize -= 0.5
+      page.drawText(text, { x, y, size: fontSize, font: font || undefined })
+    }
+    const dateStr = new Date().toLocaleDateString('ru-RU')
+    drawAuto({ text: fullName, cfg: CERT_COORDS.name })
+    drawAuto({ text: statusLine, cfg: CERT_COORDS.status })
+    drawAuto({ text: dateStr, cfg: CERT_COORDS.date })
+    drawAuto({ text: email, cfg: CERT_COORDS.email })
+    return await pdfDoc.save()
+  } catch (e) {
+    console.error('Template generate error:', e)
+    return null
+  }
+}
+
+export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS }) {
+  app.get('/api/certificate', authMiddleware, async (req, res) => {
+    try {
+      await db.read()
+      const email = req.user.email
+      const user = db.data.users.find((u) => u.email === email)
+      const progress = db.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
+      const completedCount = (progress.completedTaskIds || []).length
+      if (completedCount < TOTAL_TASKS) return res.status(400).json({ error: 'Not completed' })
+      const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
+      const templateBytes = await tryGenerateFromTemplate({
+        fullName,
+        email,
+        statusLine: `Все задания выполнены (${completedCount}/${TOTAL_TASKS}).`,
+      })
+      if (!templateBytes) return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
+      res.setHeader('Content-Type', 'application/pdf')
+      res.setHeader('Cache-Control', 'no-store')
+      setAttachmentHeaders(res, `certificate_${fullName || email}`)
+      return res.end(Buffer.from(templateBytes))
+    } catch (e) {
+      console.error('Certificate generation error:', e)
+      if (!res.headersSent) res.status(500).json({ error: 'Certificate generation failed' })
+    }
+  })
+
+  app.get('/api/certificate/preview', authMiddleware, async (req, res) => {
+    try {
+      await db.read()
+      const email = req.user.email
+      const user = db.data.users.find((u) => u.email === email)
+      const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
+      const templateBytes = await tryGenerateFromTemplate({
+        fullName,
+        email,
+        statusLine: 'Предварительный сертификат (задания не завершены).',
+      })
+      if (!templateBytes) return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
+      res.setHeader('Content-Type', 'application/pdf')
+      res.setHeader('Cache-Control', 'no-store')
+      setAttachmentHeaders(res, `certificate_preview_${fullName || email}`)
+      return res.end(Buffer.from(templateBytes))
+    } catch (e) {
+      console.error('Preview certificate error:', e)
+      if (!res.headersSent) res.status(500).json({ error: 'Preview generation failed' })
+    }
+  })
+}

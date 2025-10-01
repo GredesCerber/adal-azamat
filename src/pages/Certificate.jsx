@@ -52,39 +52,23 @@ export default function Certificate() {
   alert('Сервер недоступен и локальный fallback отключён. Повторите позже.')
   }
 
-  // Временная кнопка: скачать сертификат без проверки прогресса (серверный PDF с кириллицей)
-  const generateTemp = async () => {
+  const preview = async () => {
     if (!user) return
     try {
-      const res = await api.getTempCertificate()
+      const res = await api.getCertificatePreview()
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = filename.replace(/^certificate_/, 'certificate_temp_')
+      a.download = filename.replace(/^certificate_/, 'certificate_preview_')
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 2000)
     } catch (e) {
-      if (e?.status === 401) {
-        // без авторизации воспользуемся публичным эндпоинтом
-        try {
-          const res = await api.getTempCertificatePublic({ fullName: displayName, email: user.email })
-          const blob = await res.blob()
-          const url = URL.createObjectURL(blob)
-          const a = document.createElement('a')
-          a.href = url
-          a.download = filename.replace(/^certificate_/, 'certificate_temp_')
-          a.click()
-          setTimeout(() => URL.revokeObjectURL(url), 2000)
-          return
-        } catch (e2) {
-          alert(e2?.data?.error || 'Не удалось получить временный сертификат (публичный эндпоинт)')
-          return
-        }
-      }
-      alert(e?.data?.error || 'Не удалось получить временный сертификат')
+      const msg = e?.data?.error || 'Не удалось получить предварительный сертификат.'
+      alert(msg)
     }
   }
+
 
   return (
     <section className="max-w-xl mx-auto">
@@ -96,26 +80,20 @@ export default function Certificate() {
           <p className="text-slate-700">
             {t('certificate.status', { done: String(completedCount), total: String(TOTAL_TASKS) })}
           </p>
-          {!allDone ? (
-            <div>
-              <div className="p-3 rounded bg-yellow-50 text-yellow-900 border border-yellow-200 mb-3">
+          {!allDone && (
+            <div className="space-y-3">
+              <div className="p-3 rounded bg-yellow-50 text-yellow-900 border border-yellow-200">
                 {t('certificate.notReady')}
               </div>
-              {/* Временная кнопка — без проверки */}
-              <button onClick={generateTemp} className="inline-flex items-center justify-center rounded-md bg-slate-600 px-4 py-2 text-white text-sm font-medium hover:bg-slate-700">
-                Скачать временный сертификат (без проверки)
+              <button onClick={preview} className="inline-flex items-center justify-center rounded-md bg-slate-600 px-4 py-2 text-white text-sm font-medium hover:bg-slate-700">
+                {t('certificate.preview')}
               </button>
             </div>
-          ) : (
-            <div className="flex flex-col items-start gap-2">
-              <button onClick={generate} className="inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-2 text-white text-sm font-medium hover:bg-green-700">
-                {t('certificate.download')}
-              </button>
-              {/* Временная кнопка — под основной */}
-              <button onClick={generateTemp} className="inline-flex items-center justify-center rounded-md bg-slate-600 px-4 py-2 text-white text-sm font-medium hover:bg-slate-700">
-                Скачать временный сертификат (без проверки)
-              </button>
-            </div>
+          )}
+          {allDone && (
+            <button onClick={generate} className="inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-2 text-white text-sm font-medium hover:bg-green-700">
+              {t('certificate.download')}
+            </button>
           )}
         </div>
       )}

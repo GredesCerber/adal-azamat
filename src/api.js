@@ -44,6 +44,5 @@ export const api = {
   getProgress: () => request('/api/progress'),
   saveProgress: (payload) => request('/api/progress', { method: 'POST', body: JSON.stringify(payload) }),
   getCertificate: () => request('/api/certificate'),
-  getTempCertificate: () => request('/api/certificate/temp'),
-  getTempCertificatePublic: (payload) => request('/api/certificate/temp-public', { method: 'POST', body: JSON.stringify(payload) }),
+  getCertificatePreview: () => request('/api/certificate/preview'),
 }

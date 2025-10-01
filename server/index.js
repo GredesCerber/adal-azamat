@@ -4,8 +4,7 @@ import cors from 'cors'
 import morgan from 'morgan'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
-import { PDFDocument as PDFLibDocument, StandardFonts, rgb } from 'pdf-lib'
-import pdfLibFontkit from '@pdf-lib/fontkit'
+// PDF generation moved to separate module (see certificate.js)
 import { Low } from 'lowdb'
 import { JSONFile } from 'lowdb/node'
 import { nanoid } from 'nanoid'
@@ -40,11 +39,19 @@ const allowedDomains = ['gmail.com', 'mail.ru']
 // A4 page (portrait) ~ width 595pt, height 842pt. Adjust these x/y numbers directly.
 // All drawing is left-aligned from x. Auto-fit will shrink font if text exceeds maxWidth.
 // To fine tune: change x/y or maxWidth; no fractions/dx math needed.
-const CERT_COORDS = {
-  name:   { x: 410, y: 260, size: 24, min: 16, maxWidth: 210 },  // ФИО
-  status: { x: 410, y: 240, size: 12, min: 10, maxWidth: 210 },  // статус строка
-  date:   { x: 390, y: 125, size: 12, min: 10, maxWidth: 100 },  // дата над линией "Дата"
-  email:  { x: 610, y: 125, size: 11, min: 9,  maxWidth: 120 },  // email над линией "EMAIL"
+// authMiddleware stays local; certificate helpers moved to certificate.js
+function authMiddleware(req, res, next) {
+  try {
+    const h = req.headers.authorization || ''
+    const m = h.match(/^Bearer (.+)$/)
+    if (!m) return res.status(401).json({ error: 'Unauthorized' })
+    const token = m[1]
+    const payload = jwt.verify(token, JWT_SECRET)
+    req.user = { id: payload.id, email: payload.email }
+    next()
+  } catch {
+    return res.status(401).json({ error: 'Unauthorized' })
+  }
 }
 
 function publicUser(u) {
@@ -52,135 +59,33 @@ function publicUser(u) {
   return { id, email, fullName, firstName, lastName, patronymic }
 }
 
-function authMiddleware(req, res, next) {
-  const auth = req.headers.authorization || ''
-  const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
-  if (!token) return res.status(401).json({ error: 'Unauthorized' })
-  try {
-    const payload = jwt.verify(token, JWT_SECRET)
-    req.user = payload
-    next()
-  } catch {
-    return res.status(401).json({ error: 'Unauthorized' })
-  }
-}
-
-// Build a safe Content-Disposition header with ASCII filename and RFC 5987 utf-8 filename*
-function setAttachmentHeaders(res, suggestedBaseName) {
-  // Ensure we only put ASCII in filename= to satisfy Node's header validation
-  const ascii = String(suggestedBaseName || 'adalazamat')
-    .normalize('NFKD')
-    .replace(/[^\x20-\x7E]/g, '') // strip non-ASCII
-    .replace(/[^A-Za-z0-9._-]/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'adalazamat'
-
-  const utf8 = String(suggestedBaseName || 'adalazamat')
-  const fileNameAscii = `${ascii}.pdf`
-  // Keep header ASCII-only and unquoted to satisfy Node's validation
-  const dispo = `attachment; filename=${fileNameAscii}`
-  res.setHeader('Content-Disposition', dispo)
-}
-
-// Shared helpers for template-based PDF generation
-function findFirstExisting(paths) {
-  for (const p of paths) {
-    try { if (p && fs.existsSync(p)) return p } catch {}
-  }
-  return null
-}
-
-function getCyrillicFontPath() {
-  return findFirstExisting([
-    process.platform === 'win32' ? 'C:\\Windows\\Fonts\\arial.ttf' : null,
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
-    '/Library/Fonts/Arial Unicode.ttf',
-  ])
-}
-
-function getTemplatePath() {
-  const p = path.join(__dirname, 'templates', 'certificate_template.pdf')
-  return fs.existsSync(p) ? p : null
-}
-
-async function tryGenerateFromTemplate({ fullName, email, statusLine, isTemp }) {
-  const templatePath = getTemplatePath()
-  if (!templatePath) return null
-  const pdfBytes = fs.readFileSync(templatePath)
-  const pdfDoc = await PDFLibDocument.load(pdfBytes)
-  // Enable embedding of custom TTF fonts (required by pdf-lib)
-  try { pdfDoc.registerFontkit(pdfLibFontkit) } catch {}
-  const pages = pdfDoc.getPages()
-  const page = pages[0]
-
-  let font
-  const fontPath = getCyrillicFontPath()
-  if (fontPath) {
-    const fontBytes = fs.readFileSync(fontPath)
-    font = await pdfDoc.embedFont(fontBytes, { subset: true })
-  } else {
-    // Fallback (no Cyrillic) – better than failing
-    font = await pdfDoc.embedFont(StandardFonts.Helvetica)
-  }
-
-  const { width, height } = page.getSize()
-
-  // Fit text to a maximum width fraction and draw centered
-  function drawCenteredFit(text, y, preferredSize, minSize = 12, maxWidthFrac = 0.8) {
-    const maxWidth = width * maxWidthFrac
-    let size = preferredSize
-    while (size > minSize && font.widthOfTextAtSize(text, size) > maxWidth) size -= 1
-    const textWidth = font.widthOfTextAtSize(text, size)
-    const x = (width - textWidth) / 2
-    page.drawText(text, { x, y, size, font, color: rgb(0.13, 0.13, 0.13) })
-    return size
-  }
-
-  // Draw centered within a right-side content column (fits this template layout better)
-  function drawAutoFit(text, cfg) {
-    if (!text) return
-    const { x, y, size, min, maxWidth } = cfg
-    let s = size
-    while (s > min && font.widthOfTextAtSize(text, s) > maxWidth) s -= 1
-    page.drawText(text, { x, y, size: s, font, color: rgb(0.13, 0.13, 0.13) })
-  }
-
-  // Draw values with explicit coordinates
-  drawAutoFit(fullName, CERT_COORDS.name)
-  if (statusLine) drawAutoFit(statusLine, CERT_COORDS.status)
-
-  const date = new Date().toLocaleDateString()
-  drawAutoFit(date, CERT_COORDS.date)
-  if (email) drawAutoFit(email, CERT_COORDS.email)
-
-  return await pdfDoc.save()
-}
-
-app.get('/api/health', (req, res) => res.json({ ok: true }))
-
+// --- Auth/Register routes ---
 app.post('/api/auth/register', async (req, res) => {
   try {
-    let { email, password, firstName = '', lastName = '', patronymic = '' } = req.body || {}
-    if (!email || !password || !firstName || !lastName) return res.status(400).json({ error: 'Missing fields' })
+    let { email, password, fullName, firstName, lastName, patronymic } = req.body || {}
+    if (!email || !password) return res.status(400).json({ error: 'Missing fields' })
     email = String(email).trim().toLowerCase()
-    const parts = email.split('@')
-    if (parts.length !== 2 || !allowedDomains.includes(parts[1])) return res.status(400).json({ error: 'Email domain must be gmail.com or mail.ru' })
-  await db.read()
-  const exists = db.data.users.find((u) => u.email === email)
-  if (exists) return res.status(409).json({ error: 'User already exists' })
-    const salt = await bcrypt.genSalt(10)
-    const hash = await bcrypt.hash(password, salt)
-    const fullName = [lastName, firstName, patronymic].filter(Boolean).join(' ').trim()
-  const user = { id: nanoid(), email, firstName, lastName, patronymic, fullName, hash }
-  db.data.users.push(user)
-  await db.write()
-  const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' })
-  res.json({ token, user: publicUser(user) })
+    const domain = email.split('@')[1]
+    if (allowedDomains.length && !allowedDomains.includes(domain)) {
+      return res.status(400).json({ error: 'Email domain not allowed' })
+    }
+    await db.read()
+    if (db.data.users.find(u => u.email === email)) {
+      return res.status(400).json({ error: 'Email already registered' })
+    }
+    const id = nanoid()
+    const hash = await bcrypt.hash(password, 10)
+    const user = { id, email, hash, fullName, firstName, lastName, patronymic }
+    db.data.users.push(user)
+    await db.write()
+    const token = jwt.sign({ id, email }, JWT_SECRET, { expiresIn: '7d' })
+    res.json({ token, user: publicUser(user) })
   } catch (e) {
+    console.error('Register error', e)
     res.status(500).json({ error: 'Server error' })
   }
 })
+
 
 app.post('/api/auth/login', async (req, res) => {
   try {
@@ -224,91 +129,15 @@ app.post('/api/progress', authMiddleware, async (req, res) => {
   res.json({ ok: true })
 })
 
-app.get('/api/certificate', authMiddleware, async (req, res) => {
-  try {
-    await db.read()
-    const email = req.user.email
-    const user = db.data.users.find((u) => u.email === email)
-    const progress = db.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
-    const completedCount = (progress.completedTaskIds || []).length
-    if (completedCount < TOTAL_TASKS) return res.status(400).json({ error: 'Not completed' })
-
-  // Prefer template-based generation if a PDF template is provided
-  const templateBytes = await tryGenerateFromTemplate({
-    fullName: user.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName,
-    email,
-    statusLine: `Все задания выполнены (${completedCount}/${TOTAL_TASKS}).`,
-    isTemp: false,
-  })
-  if (templateBytes) {
-    res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Cache-Control', 'no-store')
-    const base = `certificate_${(user.fullName || user.email || 'adalazamat')}`
-    setAttachmentHeaders(res, base)
-    return res.end(Buffer.from(templateBytes))
-  }
-  return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
-  } catch (e) {
-    console.error('Certificate generation error:', e)
-    if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
-  }
+// Basic health endpoint
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, time: new Date().toISOString() })
 })
 
-// Temporary certificate (no completion requirement)
-app.get('/api/certificate/temp', authMiddleware, async (req, res) => {
-  try {
-    await db.read()
-    const email = req.user.email
-    const user = db.data.users.find((u) => u.email === email)
+// Register certificate routes from external module
+import { registerCertificateRoutes } from './certificate.js'
+registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS })
 
-  // Prefer template generation when available
-  const templateBytes = await tryGenerateFromTemplate({
-    fullName: user.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : user.fullName,
-    email,
-    statusLine: 'Сгенерирован без проверки выполнения заданий (временный).',
-    isTemp: true,
-  })
-  if (templateBytes) {
-    res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Cache-Control', 'no-store')
-    const base = `certificate_temp_${(user.fullName || user.email || 'adalazamat')}`
-    setAttachmentHeaders(res, base)
-    return res.end(Buffer.from(templateBytes))
-  }
-  return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
-  } catch (e) {
-    console.error('Temp certificate generation error:', e)
-    if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
-  }
-})
-
-// Public temporary certificate (no auth) — accepts JSON { fullName, email }
-app.post('/api/certificate/temp-public', async (req, res) => {
-  try {
-    const { fullName = '', email = '' } = req.body || {}
-    const name = String(fullName || '').trim() || 'Участник'
-    const mail = String(email || '').trim() || 'user@example.com'
-
-  // Prefer template generation when available
-  const templateBytes = await tryGenerateFromTemplate({
-    fullName: name,
-    email: mail,
-    statusLine: 'Сгенерирован без проверки выполнения заданий (временный).',
-    isTemp: true,
-  })
-  if (templateBytes) {
-    res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Cache-Control', 'no-store')
-    const base = `certificate_temp_${name || 'adalazamat'}`
-    setAttachmentHeaders(res, base)
-    return res.end(Buffer.from(templateBytes))
-  }
-  return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
-  } catch (e) {
-    console.error('Temp public certificate generation error:', e)
-    if (!res.headersSent) res.status(500).json({ error: `Certificate generation failed: ${e?.message || e}` })
-  }
-})
 
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`API listening on http://127.0.0.1:${PORT}`)
