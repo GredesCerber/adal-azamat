@@ -6,6 +6,21 @@
 /* Базовые стили */
 :root {
   color-scheme: light;
+  /* Design tokens */
+  --c-primary: #059669; /* Emerald 600 */
+  --c-primary-hover: #047857; /* Emerald 700 */
+  --c-primary-active: #065f46; /* Emerald 800 */
+  --c-on-primary: #ffffff;
+  --c-accent: #2563eb; /* Blue 600 */
+  --c-on-accent: #ffffff;
+  --c-surface: #ffffff;
+  --c-surface-alt: #f8fafc;
+  --c-border: #e2e8f0;
+  --c-success: #16a34a;
+  --c-warn: #f59e0b;
+  --c-danger: #dc2626;
+  --c-radius: 0.75rem;
+  --c-transition: 160ms cubic-bezier(.4,0,.2,1);
 }
 
 
@@ -20,6 +35,45 @@ a {
 .container-px {
   @apply px-4 sm:px-6 lg:px-8;
 }
+
+/* Generic button system (utility classes) */
+.btn {
+  /* Upgraded rounding from md -> lg for softer look */
+  @apply inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none;
+}
+.btn-primary { @apply bg-[var(--c-primary)] text-[var(--c-on-primary)] hover:bg-[var(--c-primary-hover)] focus-visible:ring-emerald-600; }
+.btn-secondary { @apply bg-slate-200 text-slate-800 hover:bg-slate-300 focus-visible:ring-slate-400; }
+.btn-accent { @apply bg-[var(--c-accent)] text-[var(--c-on-accent)] hover:bg-blue-700 focus-visible:ring-blue-600; }
+.btn-ghost { @apply text-slate-600 hover:bg-slate-100 focus-visible:ring-slate-300; }
+.btn-danger { @apply bg-[var(--c-danger)] text-white hover:bg-red-700 focus-visible:ring-red-600; }
+.btn-sm { @apply px-3 py-1.5 text-sm; }
+.btn-md { @apply px-4 py-2 text-sm; }
+.btn-lg { @apply px-6 py-3 text-base; }
+
+/* Card */
+.card { @apply bg-white rounded-2xl border border-[var(--c-border)] shadow-sm transition hover:shadow-md hover:border-slate-300; }
+.card-pad { @apply p-5; }
+
+/* Section wrapper */
+.section { @apply py-12 md:py-16 container-px max-w-7xl mx-auto; }
+/* Более компактная версия секций для плотных страниц (например, главная) */
+.section-compact { @apply py-6 md:py-8 container-px max-w-7xl mx-auto; }
+/* Ещё более плотная версия (минимальные вертикальные отступы) */
+.section-tight { @apply py-4 md:py-6 container-px max-w-7xl mx-auto; }
+
+/* Heading style helpers */
+.h1 { @apply text-3xl md:text-4xl font-semibold tracking-tight; }
+.h2 { @apply text-2xl md:text-3xl font-semibold tracking-tight; }
+.lead { @apply text-lg text-slate-600; }
+
+/* Utility for gradient text */
+.text-gradient { @apply bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 via-emerald-500 to-blue-600; }
+
+/* Scroll margin for anchored elements (e.g., centered scroll) */
+.scroll-m-center { scroll-margin-top: 40vh; }
+
+/* Smooth fade-in global (optional) */
+main, section, .card { animation: fadeIn .4s ease-out; }
 
 /* Topbar helpers */
 .topbar-nowrap {
