@@ -3,7 +3,6 @@ import express from 'express'
 import cors from 'cors'
 import morgan from 'morgan'
 import jwt from 'jsonwebtoken'
-import bcrypt from 'bcryptjs'
 // PDF generation moved to separate module (see certificate.js)
 import { Low } from 'lowdb'
 import { JSONFile } from 'lowdb/node'
@@ -12,9 +11,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 // Quiz scoring (moved up so we can use in migration before routes)
-import { scoreAttempt } from './questions.js'
-import { initAttemptsStore, migrateFromMainDB } from './attemptsStore.js'
-import { initProgressStore, migrateLegacyProgress, getProgress as psGetProgress, updateProgress as psUpdateProgress } from './progressStore.js'
+import { initAttemptsStore } from './attemptsStore.js'
+import { initProgressStore, getProgress as psGetProgress, updateProgress as psUpdateProgress } from './progressStore.js'
 import { registerAuthRoutes } from './routes/auth.js'
 import { registerProgressRoutes } from './routes/progress.js'
 import { registerAttemptsRoutes } from './routes/attempts.js'
@@ -50,11 +48,9 @@ const defaultData = { users: [], progress: {}, /* legacy stores moved out */ met
 // Merge existing data with defaults
 db.data = { ...defaultData, ...(db.data || {}) }
 await db.write()
-// Initialize separate stores & migrate
+// Initialize separate stores (legacy migration removed)
 await initAttemptsStore(dataDir)
 await initProgressStore(dataDir)
-await migrateFromMainDB(db)
-await migrateLegacyProgress(db)
 
 app.use(cors({
   origin: (origin, cb) => {
@@ -91,11 +87,6 @@ function authMiddleware(req, res, next) {
   } catch {
     return res.status(401).json({ error: 'Unauthorized' })
   }
-}
-
-function publicUser(u) {
-  const { id, email, fullName, firstName, lastName, patronymic } = u
-  return { id, email, fullName, firstName, lastName, patronymic }
 }
 
 // Register modularized route groups

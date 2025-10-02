@@ -22,30 +22,7 @@ export async function initProgressStore(dataDir) {
   return progressDb
 }
 
-export async function migrateLegacyProgress(mainDb) {
-  if (!progressDb) throw new Error('Progress store not initialized')
-  if (!mainDb?.data?.progress || typeof mainDb.data.progress !== 'object') return false
-  let moved = false
-  await progressDb.read()
-  for (const [email, record] of Object.entries(mainDb.data.progress)) {
-    if (!email) continue
-    const cur = progressDb.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
-    const mergedIds = Array.from(new Set([...(cur.completedTaskIds || []), ...((record && record.completedTaskIds) || [])]))
-    progressDb.data.progress[email] = {
-      completedTaskIds: mergedIds,
-      lastPath: record?.lastPath || cur.lastPath || '/',
-    }
-    moved = true
-  }
-  if (moved) {
-    await progressDb.write()
-    // Clear legacy to avoid confusion
-    mainDb.data.progress = {}
-    try { await mainDb.write() } catch {}
-    console.log('[PROGRESS][MIGRATION] Moved legacy progress to progress.json')
-  }
-  return moved
-}
+// Legacy migration removed
 
 export async function getProgress(email) {
   if (!progressDb) throw new Error('Progress store not initialized')

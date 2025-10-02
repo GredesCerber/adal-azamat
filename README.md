@@ -29,7 +29,7 @@
 - Tailwind CSS 3
 
 ## Структура
-- `src/pages` — страницы (Home, Values, Goals, Activities, Tests, About, Login, Register, Certificate)
+- `src/pages` — страницы (Home, Values, Activities, Tests, About, Login, Register, Certificate)
 - `src/components/Navbar.jsx` — верхнее меню навигации
  - `src/auth.jsx` — клиентская аутентификация (демо)
  - `src/progress.jsx` — прогресс (выполненные задания, последнее место)

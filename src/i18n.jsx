@@ -31,7 +31,6 @@ const translations = {
       home: 'Главная',
       values: 'Ценности',
       projects: 'Проекты',
-      goals: 'Цели',
       activities: 'Интерактивные задания',
       tests: 'Тесты',
       about: 'О проекте',
@@ -51,9 +50,7 @@ const translations = {
     values: {
       title: 'Ценности',
     },
-    goals: {
-      title: 'Цели программы',
-    },
+    // goals page removed
     activities: {
       title: 'Интерактивные задания',
     },
@@ -111,7 +108,6 @@ const translations = {
     nav: {
       home: 'Басты бет',
       values: 'Құндылықтар',
-      goals: 'Мақсаттар',
       activities: 'Интерактивті тапсырмалар',
       tests: 'Тесттер',
       about: 'Жоба туралы',
@@ -131,9 +127,7 @@ const translations = {
     values: {
       title: 'Құндылықтар',
     },
-    goals: {
-      title: 'Бағдарлама мақсаттары',
-    },
+    // goals page removed
     activities: {
       title: 'Интерактивті тапсырмалар',
     },
