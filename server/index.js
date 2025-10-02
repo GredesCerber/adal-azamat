@@ -13,13 +13,28 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 // Quiz scoring (moved up so we can use in migration before routes)
 import { scoreAttempt } from './questions.js'
-import { initAttemptsStore, migrateFromMainDB, addAttempt, getAttempts, getAttempt, getAllAttempts } from './attemptsStore.js'
+import { initAttemptsStore, migrateFromMainDB } from './attemptsStore.js'
 import { initProgressStore, migrateLegacyProgress, getProgress as psGetProgress, updateProgress as psUpdateProgress } from './progressStore.js'
+import { registerAuthRoutes } from './routes/auth.js'
+import { registerProgressRoutes } from './routes/progress.js'
+import { registerAttemptsRoutes } from './routes/attempts.js'
+import { PORT, JWT_SECRET, TOTAL_TASKS, ALLOWED_DOMAINS, ALLOWED_ORIGINS, logStartup } from './config.js'
+import { QUESTION_KEYS } from './questions.js'
 
 const app = express()
-const PORT = process.env.PORT || 4000
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me'
-const TOTAL_TASKS = 5
+// Config centralized in config.js
+
+// Attach a short request id for traceability before logging middleware
+app.use((req, res, next) => {
+  try {
+    req.id = nanoid(8)
+    res.setHeader('X-Request-ID', req.id)
+  } catch { /* ignore */ }
+  next()
+})
+
+// Add morgan token for request id
+morgan.token('id', (req) => req.id || '-')
 
 // Storage
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -32,7 +47,7 @@ const db = new Low(adapter, { users: [], progress: {} })
 await db.read()
 const SCHEMA_VERSION = 1
 const defaultData = { users: [], progress: {}, /* legacy stores moved out */ meta: { schemaVersion: SCHEMA_VERSION } }
-// Merge existing data with defaults without losing previously stored keys (like testAttempts)
+// Merge existing data with defaults
 db.data = { ...defaultData, ...(db.data || {}) }
 await db.write()
 // Initialize separate stores & migrate
@@ -41,11 +56,23 @@ await initProgressStore(dataDir)
 await migrateFromMainDB(db)
 await migrateLegacyProgress(db)
 
-app.use(cors({ origin: true, credentials: false }))
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin) return cb(null, true) // non-browser or same origin
+    if (!ALLOWED_ORIGINS.length || ALLOWED_ORIGINS.includes(origin)) return cb(null, true)
+    return cb(new Error('CORS blocked'))
+  },
+  credentials: false,
+}))
 app.use(express.json())
-app.use(morgan('dev'))
+// Development concise logs; in production emit structured logs
+if (NODE_ENV === 'production') {
+  app.use(morgan('{"time": ":date[iso]", "id": ":id", "method": ":method", "url": ":url", "status": ":status", "len": ":res[content-length]", "dur": ":response-time"}'))
+} else {
+  app.use(morgan(':id :method :url :status :response-time ms'))
+}
 
-const allowedDomains = ['gmail.com', 'mail.ru']
+const allowedDomains = ALLOWED_DOMAINS
 
 // === Certificate absolute coordinates (points) ===
 // A4 page (portrait) ~ width 595pt, height 842pt. Adjust these x/y numbers directly.
@@ -71,80 +98,9 @@ function publicUser(u) {
   return { id, email, fullName, firstName, lastName, patronymic }
 }
 
-// --- Auth/Register routes ---
-app.post('/api/auth/register', async (req, res) => {
-  try {
-    let { email, password, fullName, firstName, lastName, patronymic } = req.body || {}
-    if (!email || !password) return res.status(400).json({ error: 'Missing fields' })
-    email = String(email).trim().toLowerCase()
-    const domain = email.split('@')[1]
-    if (allowedDomains.length && !allowedDomains.includes(domain)) {
-      return res.status(400).json({ error: 'Email domain not allowed' })
-    }
-    await db.read()
-    if (db.data.users.find(u => u.email === email)) {
-      return res.status(400).json({ error: 'Email already registered' })
-    }
-    const id = nanoid()
-    const hash = await bcrypt.hash(password, 10)
-    const user = { id, email, hash, fullName, firstName, lastName, patronymic }
-    db.data.users.push(user)
-    await db.write()
-    const token = jwt.sign({ id, email }, JWT_SECRET, { expiresIn: '7d' })
-    res.json({ token, user: publicUser(user) })
-  } catch (e) {
-    console.error('Register error', e)
-    res.status(500).json({ error: 'Server error' })
-  }
-})
-
-
-app.post('/api/auth/login', async (req, res) => {
-  try {
-    let { email, password } = req.body || {}
-    if (!email || !password) return res.status(400).json({ error: 'Missing fields' })
-    email = String(email).trim().toLowerCase()
-  await db.read()
-  const user = db.data.users.find((u) => u.email === email)
-    if (!user) return res.status(404).json({ error: 'User not found' })
-    const ok = await bcrypt.compare(password, user.hash)
-    if (!ok) return res.status(401).json({ error: 'Invalid credentials' })
-    const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' })
-    res.json({ token, user: publicUser(user) })
-  } catch {
-    res.status(500).json({ error: 'Server error' })
-  }
-})
-
-app.get('/api/me', authMiddleware, async (req, res) => {
-  await db.read()
-  const user = db.data.users.find((u) => u.id === req.user.id)
-  if (!user) return res.status(404).json({ error: 'Not found' })
-  res.json({ user: publicUser(user) })
-})
-
-app.get('/api/progress', authMiddleware, async (req, res) => {
-  try {
-    const email = req.user.email
-    const progress = await psGetProgress(email)
-    res.json(progress)
-  } catch (e) {
-    console.error('Get progress error', e)
-    res.status(500).json({ error: 'Progress load failed' })
-  }
-})
-
-app.post('/api/progress', authMiddleware, async (req, res) => {
-  try {
-    const email = req.user.email
-    const { completedTaskIds = [], lastPath = '/' } = req.body || {}
-    await psUpdateProgress(email, { completedTaskIds, lastPath })
-    res.json({ ok: true })
-  } catch (e) {
-    console.error('Update progress error', e)
-    res.status(500).json({ error: 'Progress save failed' })
-  }
-})
+// Register modularized route groups
+registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMiddleware })
+registerProgressRoutes(app, { authMiddleware, getProgress: psGetProgress, updateProgress: psUpdateProgress })
 
 // Basic health endpoint
 app.get('/api/health', (_req, res) => {
@@ -153,59 +109,32 @@ app.get('/api/health', (_req, res) => {
 
 // Register certificate routes from external module
 import { registerCertificateRoutes } from './certificate.js'
-registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS })
+registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS, getProgress: psGetProgress })
 
-// --- Attempts APIs ---
-app.post('/api/tests/attempts/:valueKey', authMiddleware, async (req, res) => {
-  try {
-    const { valueKey } = req.params
-    const { answers } = req.body || {}
-    if (!Array.isArray(answers)) return res.status(400).json({ error: 'answers[] required' })
-    // basic sanitize: only numbers or null
-    const sanitized = answers.map(a => (typeof a === 'number' && Number.isInteger(a) ? a : null))
-    if (sanitized.some(a => a === null)) {
-      return res.status(400).json({ error: 'All questions must be answered before submitting' })
-    }
-    const email = req.user.email
-    const { attempt, attempts } = await addAttempt(email, valueKey, sanitized)
-    console.log(`[TEST] Stored attempt #${attempt.id} for ${email} (${valueKey})`)
-    res.json({ attempt, attempts })
-  } catch (e) {
-    console.error('Store attempt error', e)
-    res.status(500).json({ error: 'Store attempt failed' })
-  }
+registerAttemptsRoutes(app, { authMiddleware })
+
+// Tests meta (value keys + question counts) - for frontend sync if needed
+app.get('/api/tests/meta', (_req, res) => {
+  const meta = Object.entries(QUESTION_KEYS).map(([key, answers]) => ({ key, total: answers.length }))
+  res.json({ values: meta })
 })
 
-app.get('/api/tests/attempts/:valueKey', authMiddleware, async (req, res) => {
-  const email = req.user.email
-  const { valueKey } = req.params
-  const attempts = await getAttempts(email, valueKey)
-  res.json({ attempts })
+// 404 handler (after all routes)
+app.use((req, res, next) => {
+  if (res.headersSent) return next()
+  res.status(404).json({ error: 'Not Found' })
 })
 
-app.get('/api/tests/attempts/:valueKey/:id', authMiddleware, async (req, res) => {
-  const email = req.user.email
-  const { valueKey, id } = req.params
-  const attempt = await getAttempt(email, valueKey, id)
-  if (!attempt) return res.status(404).json({ error: 'Attempt not found' })
-  res.json({ attempt })
-})
-
-// Get all attempts for current user (all valueKeys)
-app.get('/api/tests/attempts', authMiddleware, async (req, res) => {
-  const email = req.user.email
-  const all = await getAllAttempts(email)
-  res.json({ attempts: all })
-})
-
-// Debug raw structure now returns separate store snapshot
-app.get('/api/tests/debug/raw', authMiddleware, async (req, res) => {
-  const email = req.user.email
-  const all = await getAllAttempts(email)
-  res.json({ raw: all })
+// Central error handler
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  console.error('[ERROR]', err)
+  if (res.headersSent) return
+  res.status(500).json({ error: 'Internal Server Error' })
 })
 
 
 app.listen(PORT, '127.0.0.1', () => {
+  logStartup({ questionBanks: Object.keys(QUESTION_KEYS).length })
   console.log(`API listening on http://127.0.0.1:${PORT}`)
 })

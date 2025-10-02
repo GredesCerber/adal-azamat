@@ -65,13 +65,21 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
   }
 }
 
-export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS }) {
+// registerCertificateRoutes now prefers external progress accessor (getProgress) if provided
+export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS, getProgress }) {
   app.get('/api/certificate', authMiddleware, async (req, res) => {
     try {
-      await db.read()
       const email = req.user.email
+      await db.read()
       const user = db.data.users.find((u) => u.email === email)
-      const progress = db.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
+      let progress
+      if (typeof getProgress === 'function') {
+        try { progress = await getProgress(email) } catch { progress = null }
+      }
+      if (!progress) {
+        // fallback legacy path (should disappear after full migration)
+        progress = db.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
+      }
       const completedCount = (progress.completedTaskIds || []).length
       if (completedCount < TOTAL_TASKS) return res.status(400).json({ error: 'Not completed' })
       const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
@@ -93,8 +101,8 @@ export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS
 
   app.get('/api/certificate/preview', authMiddleware, async (req, res) => {
     try {
-      await db.read()
       const email = req.user.email
+      await db.read()
       const user = db.data.users.find((u) => u.email === email)
       const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
       const templateBytes = await tryGenerateFromTemplate({

@@ -49,4 +49,6 @@ export const api = {
   getTestAttempts: (valueKey) => request(`/api/tests/attempts/${valueKey}`),
   getTestAttempt: (valueKey, id) => request(`/api/tests/attempts/${valueKey}/${id}`),
   getAllTestAttempts: () => request('/api/tests/attempts'),
+  getTestsMeta: () => request('/api/tests/meta'),
+  getTestsStats: () => request('/api/tests/stats'),
 }

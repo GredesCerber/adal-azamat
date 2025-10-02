@@ -72,31 +72,49 @@
 
 Запуск:
 1) Установка зависимостей сервера (из корня проекта):
-	- Windows PowerShell:
-	  `npm --prefix server install`
-2) Скопируйте `server/.env.example` в `server/.env` и задайте значения:
+	- PowerShell: `npm --prefix server install`
+2) Скопируйте `server/.env.example` → `server/.env` и при необходимости измените:
 	- `PORT=4000`
 	- `JWT_SECRET=случайный-длинный-ключ`
-3) Запуск разработки сразу с бэкендом:
-	- Windows PowerShell: `npm run dev:all`
+	- `TOTAL_TASKS=5`
+	- `ALLOWED_DOMAINS=gmail.com,mail.ru`
+	- `NODE_ENV=development`
+3) Запуск разработки сразу с бэкендом: `npm run dev:all`
 
 Если до этого API уже запущен отдельной командой, остановите его перед `dev:all` (иначе порт 4000 будет занят).
 
 Vite в режиме разработки проксирует `/api` на `http://localhost:4000`.
 Для продакшена укажите переменную окружения `VITE_API_URL` — тогда фронтенд будет ходить на ваш API.
 
-API:
-- `POST /api/auth/register` `{ email, password, firstName, lastName, patronymic? }`
-- `POST /api/auth/login` `{ email, password }`
-- `GET /api/me` (нужен заголовок `Authorization: Bearer <JWT>`)
-- `GET /api/progress` (auth)
-- `POST /api/progress` `{ completedTaskIds, lastPath }` (auth)
-- `GET /api/certificate` (auth, `application/pdf`)
+API (основные):
+- Auth:
+	- `POST /api/auth/register` `{ email, password, firstName?, lastName?, patronymic?, fullName? }`
+	- `POST /api/auth/login` `{ email, password }`
+	- `GET /api/me`
+- Прогресс:
+	- `GET /api/progress`
+	- `POST /api/progress` `{ completedTaskIds, lastPath }`
+- Тесты:
+	- `GET /api/tests/meta` — список значений и количество вопросов
+	- `POST /api/tests/attempts/:valueKey` `{ answers: number[] }` — все ответы обязательны
+	- `GET /api/tests/attempts/:valueKey` — попытки по ценности
+	- `GET /api/tests/attempts/:valueKey/:id` — конкретная попытка
+	- `GET /api/tests/attempts` — все попытки пользователя сгруппированы по valueKey
+	- `GET /api/tests/stats` — агрегированная статистика (bestPercent, lastPercent, attempts)
+- Сертификат:
+	- `GET /api/certificate` (PDF при выполненных заданиях)
+	- `GET /api/certificate/preview` (PDF превью в любой момент)
+
+Все защищённые маршруты требуют заголовок `Authorization: Bearer <JWT>`.
 
 Безопасность:
-- Пароли хэшируются на сервере (bcryptjs). Никогда не храните пароли в явном виде.
-- JWT подписываются секретом `JWT_SECRET`; при утечке секрет нужно ротировать.
-- Для продакшена настройте CORS (ограничьте origin) и используйте HTTPS.
+- Пароли хэшируются (bcryptjs), JWT с экспирацией 7d.
+- Ограничение доменов email (переменная `ALLOWED_DOMAINS`).
+- Валидация email/пароля, длины массива ответов, whitelist valueKey.
+- Централизованный error handler + 404.
+- Простая in-memory защита частоты (rate limit) для auth и attempts.
+- Для продакшена: использовать внешний rate limiter/redis + ограничить CORS.
+ - Переменная `ALLOWED_ORIGINS` управляет CORS-доступом (пусто = разрешить все). Ошибка CORS возвращается как 500 с текстом "CORS blocked" в dev.
  
 ## Безопасность (демо-режим)
 - Пользователи и прогресс хранятся в `localStorage`, пароли хэшируются WebCrypto (SHA-256). Это демо без сервера, не для продакшена.

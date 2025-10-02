@@ -26,6 +26,8 @@ tmp/
 server/data/
 server/data/**
 server/.env
+server/server/
+server/server/**
 
 # Test/coverage
 coverage/
