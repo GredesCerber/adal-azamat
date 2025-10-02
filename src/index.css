@@ -36,6 +36,9 @@ a {
   @apply px-4 sm:px-6 lg:px-8;
 }
 
+/* Единая ширина контента для секций (согласованная с hero) */
+.content-width { @apply max-w-5xl mx-auto w-full; }
+
 /* Generic button system (utility classes) */
 .btn {
   /* Upgraded rounding from md -> lg for softer look */

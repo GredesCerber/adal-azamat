@@ -55,7 +55,8 @@ export default function Home() {
       </section>
 
       {/* Основные блоки */}
-  <section className="section-tight pt-0 grid md:grid-cols-2 gap-5">
+  <section className="section-tight pt-0">
+        <div className="content-width grid md:grid-cols-2 gap-5">
         <div className="card card-pad bg-blue-50/60">
           <h3 className="font-semibold text-blue-700 mb-2">Идеологемы триады</h3>
           <ul className="list-disc ml-5 text-blue-900 space-y-1 text-base leading-relaxed flex-1">
@@ -71,11 +72,12 @@ export default function Home() {
             <span className="font-semibold">Главный принцип:</span> <span className="italic">от знаний → к ценностям → к действиям</span>.
           </p>
         </div>
+        </div>
       </section>
 
       {/* Полноразмерный календарь ценностей */}
       <section className="section-tight pt-0">
-        <div className="rounded-3xl border border-pink-200/60 bg-gradient-to-br from-pink-50/70 via-white to-blue-50/50 p-6 md:p-10 shadow-sm">
+        <div className="content-width rounded-3xl border border-pink-200/60 bg-gradient-to-br from-pink-50/70 via-white to-blue-50/50 p-6 md:p-10 shadow-sm">
           <h2 className="h2 mb-6 text-pink-700">Календарь ценностей (учебный год)</h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {MONTH_VALUES.map(m => (
@@ -92,7 +94,7 @@ export default function Home() {
 
       {/* Ключевые направления программы */}
   <section className="section-tight pt-0">
-        <div className="card card-pad bg-gradient-to-r from-blue-50 via-emerald-50 to-yellow-50 border-none shadow-md">
+    <div className="content-width card card-pad bg-gradient-to-r from-blue-50 via-emerald-50 to-yellow-50 border-none shadow-md">
           <h2 className="h2 mb-6 text-emerald-700">Ключевые направления</h2>
           <div className="grid md:grid-cols-3 gap-6">
             <div className="bg-white rounded-xl p-4 border-l-4 border-emerald-400 shadow flex flex-col">
@@ -119,7 +121,7 @@ export default function Home() {
 
       {/* Результаты и возможности */}
   <section className="section-tight pt-0 pb-2">
-        <div className="card card-pad bg-emerald-50/60">
+    <div className="content-width card card-pad bg-emerald-50/60">
           <h2 className="h2 mb-4 text-emerald-700">Результаты и возможности</h2>
           <div className="grid md:grid-cols-2 gap-4">
           <ul className="list-disc ml-6 text-green-900 space-y-1">
