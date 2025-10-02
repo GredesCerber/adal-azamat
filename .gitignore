@@ -24,10 +24,8 @@ tmp/
 
 # Server
 server/data/
-server/data/**
 server/.env
-server/server/
-server/server/**
+# (legacy nested server/server removed — directory больше не используется)
 
 # Test/coverage
 coverage/
@@ -39,6 +37,9 @@ coverage/
 
 # TypeScript build cache
 *.tsbuildinfo
+
+# Vite cache
+/.vite/
 
 # Mac/Windows
 Icon?
