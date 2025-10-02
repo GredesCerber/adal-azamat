@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
+import { api } from '../api.js'
+import { useAuth } from '../auth.jsx'
 
 const values = [
   { key: 'labor', label: 'Трудолюбие и профессионализм' },
@@ -932,6 +934,13 @@ export default function Tests() {
   const [testStarted, setTestStarted] = useState(false)
   const [answers, setAnswers] = useState([])
   const [showResult, setShowResult] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [attempts, setAttempts] = useState([])
+  const attemptsCacheRef = useRef({}) // { valueKey: [attempts] }
+  const [reviewAttempt, setReviewAttempt] = useState(null)
+  const [unansweredIndex, setUnansweredIndex] = useState(null)
+  const questionRefs = useRef([])
+  const { user } = useAuth()
 
   // Выбор вопросов по вкладке
   const questions =
@@ -955,15 +964,91 @@ export default function Tests() {
     setAnswers(updated)
   }
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
+    // Проверяем все ответы
+    const firstUnanswered = answers.findIndex(a => a == null)
+    if (firstUnanswered !== -1) {
+      setUnansweredIndex(firstUnanswered)
+      // Прокрутка к вопросу
+      try { questionRefs.current[firstUnanswered]?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } catch {}
+      return
+    }
+    setUnansweredIndex(null)
     setShowResult(true)
+    // Сразу выходим из режима прохождения, чтобы список попыток был виден
+    setTestStarted(false)
+    if (!user) return
+    try {
+      setSaving(true)
+      const resp = await api.saveTestAttempt(activeTab, answers)
+      if (resp.attempts) {
+        setAttempts(resp.attempts)
+        attemptsCacheRef.current[activeTab] = resp.attempts
+      } else {
+        const data = await api.getTestAttempts(activeTab)
+        setAttempts(data.attempts || [])
+        attemptsCacheRef.current[activeTab] = data.attempts || []
+      }
+    } catch (e) {
+      console.error(e)
+      alert(e.data?.error || 'Не удалось сохранить попытку')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleRestart = () => {
     setTestStarted(false)
     setAnswers(Array(questions.length).fill(null))
     setShowResult(false)
+    setReviewAttempt(null)
   }
+
+  // initial load for all attempts once
+  useEffect(() => {
+    let ignore = false
+    async function bootstrap() {
+      if (!user) { attemptsCacheRef.current = {}; setAttempts([]); return }
+      try {
+        const data = await api.getAllTestAttempts()
+        if (ignore) return
+        // data.attempts = { valueKey: [ ... ] }
+        attemptsCacheRef.current = data.attempts || {}
+        setAttempts(attemptsCacheRef.current[activeTab] || [])
+      } catch (e) {
+        if (!ignore) {
+          attemptsCacheRef.current = {}
+          setAttempts([])
+        }
+      }
+    }
+    bootstrap()
+    return () => { ignore = true }
+  }, [user])
+
+  // when activeTab changes, just read from cache; lazy fetch if not present
+  useEffect(() => {
+    if (!user) return
+    const cached = attemptsCacheRef.current[activeTab]
+    if (cached) {
+      setAttempts(cached)
+      setReviewAttempt(null)
+      return
+    }
+    let ignore = false
+    ;(async () => {
+      try {
+        const data = await api.getTestAttempts(activeTab)
+        if (ignore) return
+        attemptsCacheRef.current[activeTab] = data.attempts || []
+        setAttempts(data.attempts || [])
+        setReviewAttempt(null)
+      } catch (e) {
+        if (!ignore) setAttempts([])
+      }
+    })()
+    return () => { ignore = true }
+  }, [activeTab, user])
 
   const correctCount = answers.filter(
     (ans, idx) => ans === questions[idx]?.correct
@@ -1025,12 +1110,40 @@ export default function Tests() {
       </div>
       <div className="p-4 bg-white rounded shadow">
         {questions.length > 0 && !testStarted && (
-          <button
-            className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700"
-            onClick={() => setTestStarted(true)}
-          >
-            Пройти тест
-          </button>
+          <>
+            {!showResult && (
+              <button
+                className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700"
+                onClick={() => { setReviewAttempt(null); setTestStarted(true); setShowResult(false); setAnswers(Array(questions.length).fill(null)) }}
+              >
+                Пройти тест
+              </button>
+            )}
+            {user && attempts.length > 0 && (
+              <div className="mt-6">
+                <h3 className="font-semibold mb-2">Ваши попытки</h3>
+                <ul className="space-y-2 max-h-60 overflow-auto pr-1">
+                  {[...attempts].slice().reverse().map(a => (
+                    <li key={a.id} className="border rounded p-2 text-sm flex items-center justify-between">
+                      <div>
+                        <div>#{a.id} • {new Date(a.ts).toLocaleString()}</div>
+                        <div className="text-slate-600">{a.result.percent}% ({a.result.correctCount}/{a.result.total})</div>
+                      </div>
+                      <button onClick={async () => { 
+                        try {
+                          const full = await api.getTestAttempt(activeTab, a.id)
+                          setReviewAttempt(full.attempt || a)
+                          setTestStarted(false); setShowResult(false)
+                        } catch {
+                          setReviewAttempt(a)
+                        }
+                      }} className="text-green-700 hover:underline ml-2">Разбор</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
         )}
         {questions.length > 0 && testStarted && !showResult && (
           <form
@@ -1040,34 +1153,49 @@ export default function Tests() {
             }}
           >
             {questions.map((q, idx) => (
-              <div key={idx} className="mb-6">
+              <div
+                key={idx}
+                ref={el => (questionRefs.current[idx] = el)}
+                className={`mb-6 rounded p-2 -m-2 ${unansweredIndex === idx ? 'ring-2 ring-red-400 bg-red-50' : ''}`}
+              >
                 <div className="font-medium mb-2">{idx + 1}. {q.q}</div>
-                <div className="space-y-2">
-                  {q.options.map((opt, oIdx) => (
-                    <label key={oIdx} className="flex items-center cursor-pointer">
-                      <input
-                        type="radio"
-                        name={`q${idx}`}
-                        checked={answers[idx] === oIdx}
-                        onChange={() => handleOption(idx, oIdx)}
-                        className="mr-2"
-                        required
-                      />
-                      {String.fromCharCode(97 + oIdx)}) {opt}
-                    </label>
-                  ))}
+                <div className="grid gap-2">
+                  {q.options.map((opt, oIdx) => {
+                    const selected = answers[idx] === oIdx
+                    return (
+                      <button
+                        type="button"
+                        key={oIdx}
+                        onClick={() => handleOption(idx, oIdx)}
+                        className={`text-left px-3 py-2 rounded border transition-colors text-sm ${selected ? 'bg-yellow-200 border-yellow-400 shadow-inner' : 'bg-slate-50 hover:bg-yellow-50 border-slate-200'}`}
+                      >
+                        <span className="font-mono mr-2">{String.fromCharCode(97 + oIdx)})</span>{opt}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             ))}
+            {unansweredIndex != null && (
+              <div className="text-sm text-red-600 mb-3">
+                Ответьте на все вопросы (не отвечен № {unansweredIndex + 1}).
+              </div>
+            )}
             <button
               type="submit"
-              className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700"
+              aria-disabled={answers.some(a => a == null) ? 'false' : 'false'}
+              className={`px-6 py-2 rounded text-white font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 ${
+                answers.some(a => a == null)
+                  ? 'bg-yellow-400 hover:bg-yellow-500 focus:ring-yellow-600'
+                  : 'bg-green-600 hover:bg-green-700 focus:ring-green-600'
+              }`}
+              title={answers.some(a => a == null) ? 'Ответьте на все вопросы чтобы завершить' : 'Завершить тест'}
             >
-              Завершить тест
+              {answers.some(a => a == null) ? 'Заполните все и завершите' : 'Завершить тест'}
             </button>
           </form>
         )}
-        {questions.length > 0 && showResult && (
+        {questions.length > 0 && showResult && !reviewAttempt && (
           <div>
             <div className="text-xl font-semibold mb-4">
               Ваш результат: {percent}%
@@ -1075,12 +1203,49 @@ export default function Tests() {
             <div className="mb-4">
               Правильных ответов: {correctCount} из {questions.length}
             </div>
+            <div className="mb-6 space-y-3">
+              {questions.map((q, idx) => {
+                const userAns = answers[idx]
+                const correctIdx = q.correct
+                const isCorrect = userAns === correctIdx
+                return (
+                  <div key={idx} className={`p-3 rounded border ${isCorrect ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}`}>
+                    <div className="font-medium mb-1">{idx + 1}. {q.q}</div>
+                    <div className="text-sm mb-1">Ваш ответ: {userAns != null ? q.options[userAns] : '—'}</div>
+                    {!isCorrect && (
+                      <div className="text-sm">Правильный ответ: {q.options[correctIdx]}</div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
             <button
               className="bg-gray-300 text-black px-4 py-2 rounded hover:bg-gray-400"
               onClick={handleRestart}
             >
               Пройти ещё раз
             </button>
+            {saving && <div className="text-xs text-slate-500 mt-2">Сохранение...</div>}
+          </div>
+        )}
+        {reviewAttempt && (
+          <div>
+            <div className="text-xl font-semibold mb-4">Разбор попытки #{reviewAttempt.id}</div>
+            <div className="mb-2 text-slate-600">Результат: {reviewAttempt.result.percent}% ({reviewAttempt.result.correctCount}/{reviewAttempt.result.total})</div>
+            <div className="space-y-3 mb-6">
+              {reviewAttempt.result.perQuestion.map(r => {
+                const q = questions[r.idx]
+                return (
+                  <div key={r.idx} className={`p-3 rounded border ${r.isCorrect ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}`}>
+                    <div className="font-medium mb-1">{r.idx + 1}. {q?.q}</div>
+                    <div className="text-sm mb-1">Ответ пользователя: {r.answer != null ? q?.options[r.answer] : '—'}</div>
+                    {!r.isCorrect && <div className="text-sm">Правильный: {q?.options[r.correct]}</div>}
+                  </div>
+                )
+              })}
+            </div>
+            <button onClick={() => setReviewAttempt(null)} className="bg-gray-300 text-black px-4 py-2 rounded hover:bg-gray-400 mr-3">Закрыть разбор</button>
+            <button onClick={handleRestart} className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Новая попытка</button>
           </div>
         )}
         {questions.length === 0 && (

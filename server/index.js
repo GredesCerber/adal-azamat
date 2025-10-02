@@ -11,6 +11,10 @@ import { nanoid } from 'nanoid'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+// Quiz scoring (moved up so we can use in migration before routes)
+import { scoreAttempt } from './questions.js'
+import { initAttemptsStore, migrateFromMainDB, addAttempt, getAttempts, getAttempt, getAllAttempts } from './attemptsStore.js'
+import { initProgressStore, migrateLegacyProgress, getProgress as psGetProgress, updateProgress as psUpdateProgress } from './progressStore.js'
 
 const app = express()
 const PORT = process.env.PORT || 4000
@@ -26,8 +30,16 @@ const dbFile = path.join(dataDir, 'db.json')
 const adapter = new JSONFile(dbFile)
 const db = new Low(adapter, { users: [], progress: {} })
 await db.read()
-db.data ||= { users: [], progress: {} }
+const SCHEMA_VERSION = 1
+const defaultData = { users: [], progress: {}, /* legacy stores moved out */ meta: { schemaVersion: SCHEMA_VERSION } }
+// Merge existing data with defaults without losing previously stored keys (like testAttempts)
+db.data = { ...defaultData, ...(db.data || {}) }
 await db.write()
+// Initialize separate stores & migrate
+await initAttemptsStore(dataDir)
+await initProgressStore(dataDir)
+await migrateFromMainDB(db)
+await migrateLegacyProgress(db)
 
 app.use(cors({ origin: true, credentials: false }))
 app.use(express.json())
@@ -112,21 +124,26 @@ app.get('/api/me', authMiddleware, async (req, res) => {
 })
 
 app.get('/api/progress', authMiddleware, async (req, res) => {
-  await db.read()
-  const email = req.user.email
-  const progress = db.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
-  res.json(progress)
+  try {
+    const email = req.user.email
+    const progress = await psGetProgress(email)
+    res.json(progress)
+  } catch (e) {
+    console.error('Get progress error', e)
+    res.status(500).json({ error: 'Progress load failed' })
+  }
 })
 
 app.post('/api/progress', authMiddleware, async (req, res) => {
-  await db.read()
-  const email = req.user.email
-  const { completedTaskIds = [], lastPath = '/' } = req.body || {}
-  const prev = db.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
-  const merged = Array.from(new Set([...(prev.completedTaskIds || []), ...(completedTaskIds || [])]))
-  db.data.progress[email] = { completedTaskIds: merged, lastPath: lastPath || prev.lastPath || '/' }
-  await db.write()
-  res.json({ ok: true })
+  try {
+    const email = req.user.email
+    const { completedTaskIds = [], lastPath = '/' } = req.body || {}
+    await psUpdateProgress(email, { completedTaskIds, lastPath })
+    res.json({ ok: true })
+  } catch (e) {
+    console.error('Update progress error', e)
+    res.status(500).json({ error: 'Progress save failed' })
+  }
 })
 
 // Basic health endpoint
@@ -137,6 +154,56 @@ app.get('/api/health', (_req, res) => {
 // Register certificate routes from external module
 import { registerCertificateRoutes } from './certificate.js'
 registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS })
+
+// --- Attempts APIs ---
+app.post('/api/tests/attempts/:valueKey', authMiddleware, async (req, res) => {
+  try {
+    const { valueKey } = req.params
+    const { answers } = req.body || {}
+    if (!Array.isArray(answers)) return res.status(400).json({ error: 'answers[] required' })
+    // basic sanitize: only numbers or null
+    const sanitized = answers.map(a => (typeof a === 'number' && Number.isInteger(a) ? a : null))
+    if (sanitized.some(a => a === null)) {
+      return res.status(400).json({ error: 'All questions must be answered before submitting' })
+    }
+    const email = req.user.email
+    const { attempt, attempts } = await addAttempt(email, valueKey, sanitized)
+    console.log(`[TEST] Stored attempt #${attempt.id} for ${email} (${valueKey})`)
+    res.json({ attempt, attempts })
+  } catch (e) {
+    console.error('Store attempt error', e)
+    res.status(500).json({ error: 'Store attempt failed' })
+  }
+})
+
+app.get('/api/tests/attempts/:valueKey', authMiddleware, async (req, res) => {
+  const email = req.user.email
+  const { valueKey } = req.params
+  const attempts = await getAttempts(email, valueKey)
+  res.json({ attempts })
+})
+
+app.get('/api/tests/attempts/:valueKey/:id', authMiddleware, async (req, res) => {
+  const email = req.user.email
+  const { valueKey, id } = req.params
+  const attempt = await getAttempt(email, valueKey, id)
+  if (!attempt) return res.status(404).json({ error: 'Attempt not found' })
+  res.json({ attempt })
+})
+
+// Get all attempts for current user (all valueKeys)
+app.get('/api/tests/attempts', authMiddleware, async (req, res) => {
+  const email = req.user.email
+  const all = await getAllAttempts(email)
+  res.json({ attempts: all })
+})
+
+// Debug raw structure now returns separate store snapshot
+app.get('/api/tests/debug/raw', authMiddleware, async (req, res) => {
+  const email = req.user.email
+  const all = await getAllAttempts(email)
+  res.json({ raw: all })
+})
 
 
 app.listen(PORT, '127.0.0.1', () => {

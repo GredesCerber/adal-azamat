@@ -45,4 +45,8 @@ export const api = {
   saveProgress: (payload) => request('/api/progress', { method: 'POST', body: JSON.stringify(payload) }),
   getCertificate: () => request('/api/certificate'),
   getCertificatePreview: () => request('/api/certificate/preview'),
+  saveTestAttempt: (valueKey, answers) => request(`/api/tests/attempts/${valueKey}`, { method: 'POST', body: JSON.stringify({ answers }) }),
+  getTestAttempts: (valueKey) => request(`/api/tests/attempts/${valueKey}`),
+  getTestAttempt: (valueKey, id) => request(`/api/tests/attempts/${valueKey}/${id}`),
+  getAllTestAttempts: () => request('/api/tests/attempts'),
 }
