@@ -22,8 +22,8 @@ export function AttemptsList({ activeTab, attempts, onSelectAttempt }) {
                   onSelectAttempt(a)
                 }
               }}
-              className="text-green-700 hover:underline ml-2"
-            >Разбор</button>
+              className="ml-4 inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium bg-green-50 text-green-700 ring-1 ring-green-300 hover:bg-green-100 hover:ring-green-400 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-green-500 transition"
+            ><span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>Разбор</button>
           </li>
         ))}
       </ul>

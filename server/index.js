@@ -16,7 +16,7 @@ import { initProgressStore, getProgress as psGetProgress, updateProgress as psUp
 import { registerAuthRoutes } from './routes/auth.js'
 import { registerProgressRoutes } from './routes/progress.js'
 import { registerAttemptsRoutes } from './routes/attempts.js'
-import { PORT, JWT_SECRET, TOTAL_TASKS, ALLOWED_DOMAINS, ALLOWED_ORIGINS, logStartup } from './config.js'
+import { PORT, JWT_SECRET, TOTAL_TASKS, ALLOWED_DOMAINS, ALLOWED_ORIGINS, NODE_ENV, logStartup } from './config.js'
 import { QUESTION_KEYS } from './questions.js'
 
 const app = express()

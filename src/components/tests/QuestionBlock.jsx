@@ -1,10 +1,11 @@
 import React from 'react'
 
-export function QuestionBlock({ idx, question, selected, onSelect, unanswered, qRef }) {
+// forceUnansweredHighlight: глобальная подсветка (когда жмём завершить и есть пропуски)
+export function QuestionBlock({ idx, question, selected, onSelect, unanswered, qRef, forceUnansweredHighlight }) {
   return (
     <div
       ref={qRef}
-      className={`mb-6 rounded p-2 -m-2 ${unanswered ? 'ring-2 ring-red-400 bg-red-50' : ''}`}
+      className={`mb-6 rounded p-2 -m-2 ${unanswered || forceUnansweredHighlight ? 'ring-2 ring-red-400 bg-red-50' : ''}`}
     >
       <div className="font-medium mb-2">{idx + 1}. {question.q}</div>
       <div className="grid gap-2">
