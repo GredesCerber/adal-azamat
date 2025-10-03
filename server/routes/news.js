@@ -106,8 +106,9 @@ function loadStaticFallback() {
 async function getAggregated() {
   const now = Date.now()
   const cacheKey = 'agg'
+  // Always return a uniform object shape { ts, data, sourceMode }
   if (cache[cacheKey] && (now - cache[cacheKey].ts) < CACHE_TTL_MS) {
-    return cache[cacheKey].data
+    return cache[cacheKey]
   }
   // Исключаем фиды из переменной окружения
   const excludeRaw = process.env.NEWS_FEEDS_EXCLUDE?.split(',').map(s => s.trim()).filter(Boolean) || []
@@ -162,25 +163,43 @@ export function registerNewsRoutes(app, { authOptional = true } = {}) {
   router.get('/', async (req, res) => {
     try {
       if (process.env.NEWS_DISABLED === '1') return res.json({ items: [], _meta: { disabled: true } })
+
       const limit = Math.min(Number(req.query.limit) || 40, 80)
-      const aggregated = await getAggregated()
-      const data = aggregated.data.slice(0, limit)
+      const mode = req.query.mode // optional override
+
+      let aggregated
+      if (mode === 'static') {
+        const statics = loadStaticFallback()
+        aggregated = { ts: Date.now(), data: statics, sourceMode: statics.length ? 'static' : 'empty' }
+      } else {
+        aggregated = await getAggregated()
+      }
+
+      // Guard against any unexpected shape
+      const arr = Array.isArray(aggregated?.data) ? aggregated.data : []
+      const data = arr.slice(0, limit)
       const debug = req.query.debug === '1'
       const excludeRaw = process.env.NEWS_FEEDS_EXCLUDE?.split(',').map(s => s.trim()).filter(Boolean) || []
       res.json({
         items: data,
         _meta: debug ? {
           feedsConfigured: FEEDS.map(f => f.key),
-            feedsExcluded: excludeRaw,
-            lastFeedStatus,
-            count: data.length,
-            cacheTtlMs: CACHE_TTL_MS,
-            sourceMode: aggregated.sourceMode,
-          } : undefined
+          feedsExcluded: excludeRaw,
+          lastFeedStatus,
+          count: data.length,
+          cacheTtlMs: CACHE_TTL_MS,
+          sourceMode: aggregated.sourceMode,
+          forcedMode: mode || null,
+        } : undefined
       })
     } catch (e) {
       console.error('[news] unexpected error', e)
-      res.status(500).json({ error: 'Failed to fetch news' })
+      // As a last-resort respond with static fallback so client UI isn’t empty
+      const statics = loadStaticFallback()
+      return res.status(200).json({
+        items: statics,
+        _meta: { error: e.message, degraded: true, sourceMode: statics.length ? 'static' : 'empty' }
+      })
     }
   })
 

@@ -1,84 +1,54 @@
 ## AdalAzamat – AI Contributor Quick Guide
-Concise project knowledge so an AI agent can make safe, idiomatic changes fast. Keep edits minimal, cohesive, and aligned with existing patterns.
+Purpose: let an AI make safe, minimal, idiomatic changes fast. Prefer surgical diffs over rewrites.
 
-### 1. Architecture & Runtime
-- Frontend (root) React 18 + Vite + Tailwind. Optional Express API in `server/` (own `package.json`).
-- Dev proxy: all network calls use `/api/*` (Vite rewrites to `http://localhost:4000`). In prod set `VITE_API_URL`.
-- Two auth modes: (a) demo (localStorage via `auth.jsx`, `progress.jsx`) (b) real server (JWT, lowdb JSON stores).
-- Certificate PDF generated ONLY server-side (`server/certificate.js` + template in `server/templates/`). No client PDF libs.
+### Architecture (Mental Map)
+Frontend (root) React 18 + Vite + Tailwind. Optional Express API in `server/` (own `package.json`). Dev proxy: all HTTP via `/api/*` → `localhost:4000`; prod needs `VITE_API_URL`.
+Auth has two modes: demo (localStorage in `auth.jsx` / `progress.jsx`) and server (JWT + lowdb JSON). PDF certificate ONLY server-side (`server/certificate.js` + template). No client PDF libs.
+News subsystem: temporarily removed (placeholder only). Old backend route `server/routes/news.js` and RSS dependency deleted; `KeywordNewsStrip.jsx` now static.
 
-### 2. Key Data Shapes
-- User: `{ id, email, passwordHash, firstName?, lastName?, patronymic?, fullName?, createdAt }`.
-- Progress: `{ userId, completedTaskIds: string[], lastPath }`.
-- Attempt: `{ id, ts, answers: number[], result { percent, correctCount, total, perQuestion[] } }`.
-- Questions grouped by `valueKey` in `src/data/questions.js`; tab metadata in `src/data/values.js` (`valuesMeta`).
+### Core Data Shapes
+User `{ id,email,passwordHash,firstName?,lastName?,patronymic?,fullName?,createdAt }`
+Progress `{ userId, completedTaskIds: string[], lastPath }`
+Attempt `{ id, ts, answers:number[], result { percent, correctCount, total, perQuestion[] } }`
+Questions: grouped by `valueKey` in `src/data/questions.js`; metadata in `src/data/values.js` (`valuesMeta`). Extended keyword taxonomy in `src/data/keyTheses.js` (exported categories consumed by `KeyTheses.jsx` & news classifier).
 
-#### Value Keys (эмодзи / идеологемы)
-Triad (часто упоминаемая основа):
-- `labor` – Трудолюбие и профессионализм 🛠️
-- `independence` – Независимость и патриотизм 🕊️🇰🇿
-- `unity` – Единство и солидарность 🤝
+### File Landmarks
+Pages: `src/pages/*` (lazy via React.lazy). Prefetch map lives in `components/Navbar.jsx` (extend for new heavy pages).
+Testing UI components: `src/components/tests/*` (modal pattern in `AttemptReview.jsx`).
+API wrapper: `src/api.js` (single choke point; never fetch directly in components). Add new endpoint here when creating routes.
+Persistence helpers: `server/attemptsStore.js`, `server/progressStore.js` (append + write; mirror pattern for new stores).
 
-Остальные для полноты:
-- `justice` – Справедливость и ответственность ⚖️
-- `law` – Закон и порядок 📜🛡️
-- `creation` – Созидание и новаторство 💡🚀
+### Conventions
+Pure ESM (no `require`). Default exports ONLY for page-level or single visual component; utilities/stores use named exports.
+Always validate any `valueKey` against `valuesMeta` before read/write or attempt creation.
+Questions & keywords: single sources (`src/data/questions.js`, `src/data/keyTheses.js`). Do not inline duplicates.
+Tailwind first; extract a component if repeating >3 similar utility clusters.
+Keep changes cohesive (one feature / fix per PR / commit message).
 
-### 3. Where Things Live
-- Pages: `src/pages/*` (lazy loaded). Prefetch map & dynamic imports: `components/Navbar.jsx`.
-- Test UI: `src/components/tests/` (QuestionBlock, AttemptsList, AttemptReview modal pattern = backdrop + Escape + click-outside).
-- Auth / Progress contexts: `src/auth.jsx`, `src/progress.jsx`.
-- API wrapper: `src/api.js` (all fetches go here; add new endpoints here ONLY).
-- Server entry & wiring: `server/index.js`; routes in `server/routes/*.js` (auth, progress, attempts, certificate).
-- Persistence helpers: `server/attemptsStore.js`, `server/progressStore.js` (lowdb append + write pattern).
-- Rate limiting: `server/rateLimit.js` (reuse, don’t reimplement).
+### Typical Workflows
+Install root deps: `npm install`; install server deps: `npm --prefix server install`.
+Run frontend: `npm run dev`; full stack: `npm run dev:all`; analyze bundle: `npm run analyze`; prod preview: `npm run preview:prod`.
+Add server dep: run inside `server/` dir. Copy `server/.env.example` → `.env` and set `JWT_SECRET`.
 
-### 4. Conventions
-- Pure ESM everywhere. Do not add `require`.
-- Default export only for route-level React pages or single-purpose visual components; helpers/stores use named exports.
-- Always whitelist `valueKey` against `valuesMeta` before reading/writing attempts/progress.
-- No direct `fetch` in components—import and extend functions in `api.js`.
-- Tailwind utilities first; extract a small component if a utility cluster repeats >3 times.
-- Single source of truth for questions: modify `src/data/questions.js` (never inline arrays in pages).
+### Extending the API (Safe Path)
+1) (Optional) Add store helper (mirror attempts/progress). 2) New route file `server/routes/<feature>.js`. 3) Register in `server/index.js`. 4) Add wrapper in `src/api.js` (reuse auth token logic). 5) Consume from component/context.
 
-### 5. Typical Workflows
-- Install: `npm install` (root) + if server used: `npm --prefix server install`.
-- Dev (frontend only): `npm run dev`; full stack: `npm run dev:all` (also runs favicons build).
-- Preview prod: `npm run preview:prod` (build + preview). Bundle stats: `npm run analyze`.
-- Add server dep: run inside `server/` directory (not root) `npm i <pkg>`.
-- Environment: copy `server/.env.example` → `.env`; set `JWT_SECRET` before auth tests.
+### (Deprecated) News System
+Removed to reduce complexity. To reintroduce: restore `rss-parser` dep, recreate `server/routes/news.js`, and replace placeholder `KeywordNewsStrip.jsx` with dynamic version (see git history prior to removal).
 
-### 6. Extending the API (Safe Sequence)
-1. (Optional) Add persistence helper (mirror attempts/progress pattern) if new stored data.
-2. Create route in `server/routes/<feature>.js` exporting an Express router.
-3. Register in `server/index.js` with `app.use('/api/<feature>', router)` after auth middleware if protected.
-4. Add a function in `src/api.js` using the shared token logic.
-5. Consume from a context or component (avoid duplicating auth logic).
+### Security & Reliability
+JWT (7d), bcrypt hashes, domain whitelist: `ALLOWED_DOMAINS`; CORS via `ALLOWED_ORIGINS`. Rate limiting central: `server/rateLimit.js`. Never expose filesystem paths—respond `{ error: msg }`.
+Do not reintroduce client PDF generation. Avoid rewriting full JSON stores—append through helpers.
 
-### 7. Performance & Reliability Notes
-- Code splitting via React.lazy already in place—follow existing dynamic import style.
-- Prefetch new heavy pages: extend the hover prefetch map in `Navbar.jsx`.
-- Avoid full file rewrites for attempts/progress; helper functions already append & persist efficiently.
+### Pitfalls (Avoid)
+Direct `fetch` instead of `src/api.js`; duplicating questions/keywords; skipping `valuesMeta` validation; mixing CommonJS; forgetting `VITE_API_URL` in prod; editing news logic to depend on browser-only APIs server-side.
 
-### 8. Security Highlights
-- Server: bcrypt password hashes, JWT (7d). Respect `ALLOWED_DOMAINS` & `ALLOWED_ORIGINS`.
-- Never expose internal file paths; respond with structured JSON `{ error: message }`.
-- Do not reintroduce client PDF generation or deprecated migration code.
+### Quick References
+Certificate: route `/api/certificate` & template `server/templates/certificate_template.pdf`.
+Modal/accessibility pattern: `AttemptReview.jsx`.
+Keyword images + fallback logic: `KeyTheses.jsx`.
 
-### 9. Common Pitfalls (Don’t Do)
-- Direct `fetch` instead of `api.js`.
-- Duplicate question sets inside a page.
-- Skipping `valuesMeta` validation on `valueKey`.
-- Mixing CommonJS modules.
-- Forgetting to set `VITE_API_URL` in prod (causes `/api` calls to wrong host).
+### When Unsure
+Search for an existing pattern (attempts, progress). Mirror style & naming. Keep surface area minimal.
 
-### 10. Quick Pointers
-- Add test questions: `src/data/questions.js`.
-- Certificate logic: `server/certificate.js` + `server/templates/certificate_template.pdf`.
-- Auth token handling: `src/api.js` + `src/auth.jsx`.
-- Modal accessibility pattern: `AttemptReview.jsx`.
-
-### 11. When Unsure
-Search for a similar pattern (e.g. “attempts”, “progress”). Mirror style & minimal surface area. Keep PRs focused (one feature / fix).
-
-Feedback welcome—request additions if something critical feels implicit or tribal.
+Feedback welcome—open an issue / comment if something implicit blocks automation.

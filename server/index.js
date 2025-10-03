@@ -16,7 +16,6 @@ import { initProgressStore, getProgress as psGetProgress, updateProgress as psUp
 import { registerAuthRoutes } from './routes/auth.js'
 import { registerProgressRoutes } from './routes/progress.js'
 import { registerAttemptsRoutes } from './routes/attempts.js'
-import { registerNewsRoutes } from './routes/news.js'
 import { PORT, JWT_SECRET, TOTAL_TASKS, ALLOWED_DOMAINS, ALLOWED_ORIGINS, NODE_ENV, logStartup } from './config.js'
 import { QUESTION_KEYS } from './questions.js'
 
@@ -104,8 +103,6 @@ import { registerCertificateRoutes } from './certificate.js'
 registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS, getProgress: psGetProgress })
 
 registerAttemptsRoutes(app, { authMiddleware })
-// Public news aggregation (RSS from Kazakhstan media)
-registerNewsRoutes(app)
 
 // Tests meta (value keys + question counts) - for frontend sync if needed
 app.get('/api/tests/meta', (_req, res) => {

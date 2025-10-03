@@ -51,11 +51,4 @@ export const api = {
   getAllTestAttempts: () => request('/api/tests/attempts'),
   getTestsMeta: () => request('/api/tests/meta'),
   getTestsStats: () => request('/api/tests/stats'),
-  getNews: ({ debug = false, limit } = {}) => {
-    const params = new URLSearchParams()
-    if (debug) params.set('debug', '1')
-    if (limit) params.set('limit', String(limit))
-    const q = params.toString()
-    return request('/api/news' + (q ? ('?' + q) : ''))
-  },
 }
