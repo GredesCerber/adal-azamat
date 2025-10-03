@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/Button.jsx'
 import { MONTH_VALUES } from '../data/monthValues.js'
+// Диаграмма временно удалена по запросу пользователя (TriadDiagram).
 
 export default function Home() {
   // Эффект "печатающегося" подзаголовка
@@ -22,7 +23,9 @@ export default function Home() {
   }, [])
 
   return (
-    // Уменьшили вертикальные зазоры между основными секциями: было space-y-16
+    <>
+    <style>{`@keyframes popIn{0%{transform:translateY(8px)scale(.92);opacity:0}60%{transform:translateY(-2px)scale(1.02);opacity:1}100%{transform:translateY(0)scale(1)}}@keyframes arrowPulse{0%,100%{opacity:.55;transform:translateX(0)}50%{opacity:1;transform:translateX(4px)}}`}</style>
+    {/* Уменьшили вертикальные зазоры между основными секциями: было space-y-16 */}
     <main className="space-y-6">
       {/* HERO */}
   <section className="relative section-compact pt-10 pb-12 overflow-hidden rounded-3xl">
@@ -57,20 +60,63 @@ export default function Home() {
       {/* Основные блоки */}
   <section className="section-tight pt-0">
         <div className="content-width grid md:grid-cols-2 gap-5">
-        <div className="card card-pad bg-blue-50/60">
-          <h3 className="font-semibold text-blue-700 mb-2">Идеологемы триады</h3>
-          <ul className="list-disc ml-5 text-blue-900 space-y-1 text-base leading-relaxed flex-1">
-            <li>развитие личности</li>
-            <li>укрепление семейных ценностей</li>
-            <li>активное участие в жизни общества</li>
+        <div className="card card-pad bg-blue-50/60 flex flex-col">
+          <h3 className="font-semibold text-blue-700 mb-3">Идеологемы триады</h3>
+          <ul className="text-sm text-blue-900 space-y-2 list-disc pl-5">
+            <li><span className="font-semibold">Личность</span> – развитие честности, ответственности, самоорганизации.</li>
+            <li><span className="font-semibold">Семья</span> – укрепление доверия и взаимоподдержки.</li>
+            <li><span className="font-semibold">Общество</span> – гражданская активность и социальная справедливость.</li>
           </ul>
         </div>
-        <div className="card card-pad bg-yellow-50/60">
-          <h3 className="font-semibold text-yellow-700 mb-2">Новая парадигма</h3>
-          <p className="text-yellow-800 flex-1 text-base leading-relaxed">
-            Современный подход смещает акцент от передачи знаний к воспитанию через ценности и практические действия.<br />
-            <span className="font-semibold">Главный принцип:</span> <span className="italic">от знаний → к ценностям → к действиям</span>.
+        <div className="card card-pad bg-yellow-50/60 relative overflow-hidden group">
+          <div className="pointer-events-none absolute -top-16 -left-20 w-72 h-72 rounded-full bg-yellow-200/40 blur-3xl group-hover:opacity-90 opacity-70 transition" />
+          <div className="pointer-events-none absolute -bottom-24 -right-16 w-72 h-72 rounded-full bg-amber-300/30 blur-3xl group-hover:opacity-90 opacity-60 transition" />
+          <h3 className="font-semibold text-yellow-700 mb-3 relative">Новая парадигма</h3>
+          <p className="text-yellow-900 flex-1 text-base leading-relaxed relative z-10">
+            Современный подход смещает акцент от передачи знаний к воспитанию через ценности и практические действия.
           </p>
+          {/* Principle progression */}
+          <div className="mt-5 relative z-10" aria-label="Главный принцип: от знаний к ценностям к действиям">
+            <span className="block text-[11px] font-semibold tracking-wider uppercase text-yellow-600 mb-2">Главный принцип</span>
+            <div className="relative">
+              <div className="absolute -inset-[2px] rounded-2xl bg-gradient-to-r from-yellow-300 via-amber-200 to-orange-200 opacity-60 blur-lg" />
+              <div className="relative flex flex-col sm:flex-row items-stretch gap-2 p-2.5 rounded-2xl bg-white/70 backdrop-blur supports-[backdrop-filter]:bg-white/50 ring-1 ring-yellow-200 shadow-sm">
+                {/* Step 1 */}
+                <div className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-white/90 ring-1 ring-yellow-200 shadow-sm animate-[popIn_.6s_ease_forwards] shrink">
+                  <span className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-gradient-to-br from-yellow-400 to-amber-500 text-white shadow">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-[16px] h-[16px]"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-7-6h14" /></svg>
+                  </span>
+                  <div className="text-[11px] font-bold tracking-wide text-yellow-800">ЗНАНИЯ</div>
+                </div>
+                {/* Arrow 1 */}
+                <div className="hidden sm:flex items-center justify-center text-yellow-500 px-0.5">
+                  <span className="inline-flex w-7 h-7 items-center justify-center animate-[arrowPulse_2s_linear_infinite]">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l5 5a1 1 0 010 1.414l-5 5a1 1 0 11-1.414-1.414L13.586 11H3a1 1 0 110-2h10.586l-3.293-3.293a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
+                  </span>
+                </div>
+                {/* Step 2 */}
+                  <div className="flex items-center gap-1.5 pl-2 pr-2 py-1 rounded-xl bg-white/90 ring-1 ring-yellow-200 shadow-sm animate-[popIn_.5s_ease_forwards] shrink">
+                  <span className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.6" stroke="currentColor" className="w-[16px] h-[16px]"><path strokeLinecap="round" strokeLinejoin="round" d="M12 21s-6-4.35-9-9A9 9 0 1112 21z" /></svg>
+                  </span>
+                  <div className="text-[11px] font-bold tracking-wide text-amber-700">ЦЕННОСТИ</div>
+                </div>
+                {/* Arrow 2 */}
+                <div className="hidden sm:flex items-center justify-center text-amber-500 px-0.5">
+                  <span className="inline-flex w-7 h-7 items-center justify-center" style={{animation:'arrowPulse 2s linear infinite'}}>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l5 5a1 1 0 010 1.414l-5 5a1 1 0 11-1.414-1.414L13.586 11H3a1 1 0 110-2h10.586l-3.293-3.293a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
+                  </span>
+                </div>
+                {/* Step 3 */}
+                  <div className="flex items-center gap-1.5 pl-2 pr-2 py-1 rounded-xl bg-white/90 ring-1 ring-yellow-200 shadow-sm shrink">
+                  <span className="w-7 h-7 inline-flex items-center justify-center rounded-md bg-gradient-to-br from-orange-500 to-amber-600 text-white shadow">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-[16px] h-[16px]"><path strokeLinecap="round" strokeLinejoin="round" d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+                  </span>
+                  <div className="text-[11px] font-bold tracking-wide text-orange-700">ДЕЙСТВИЯ</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         </div>
       </section>
@@ -88,7 +134,6 @@ export default function Home() {
               </div>
             ))}
           </div>
-          <p className="mt-6 text-xs text-pink-700 max-w-2xl">Данные сопоставлены с текстом PDF (стр. 9): 6 базовых ценностей распределены по месяцам (некоторые повторяются). При необходимости можно переключиться на альтернативный расширенный набор.</p>
         </div>
       </section>
 
@@ -137,5 +182,8 @@ export default function Home() {
         </div>
       </section>
     </main>
+    </>
   )
 }
+
+// keyframes injected inline above; move to index.css if reused widely.

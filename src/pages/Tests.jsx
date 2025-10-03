@@ -52,12 +52,14 @@ export default function Tests() {
       setSaving(true)
       const resp = await api.saveTestAttempt(activeTab, answers)
       if (resp.attempts) {
-        setAttempts(resp.attempts)
-        attemptsCacheRef.current[activeTab] = resp.attempts
+        const withKey = resp.attempts.map(a => a.valueKey ? a : { ...a, valueKey: activeTab })
+        setAttempts(withKey)
+        attemptsCacheRef.current[activeTab] = withKey
       } else {
         const data = await api.getTestAttempts(activeTab)
-        setAttempts(data.attempts || [])
-        attemptsCacheRef.current[activeTab] = data.attempts || []
+        const list = (data.attempts || []).map(a => a.valueKey ? a : { ...a, valueKey: activeTab })
+        setAttempts(list)
+        attemptsCacheRef.current[activeTab] = list
       }
     } catch (e) {
       console.error(e)
@@ -68,12 +70,29 @@ export default function Tests() {
   }
 
   const handleRestart = () => {
-    setTestStarted(false)
-    setAnswers(Array(questions.length).fill(null))
+    // Перезапуск текущего выбранного valueKey без смены вкладки
+    setTestStarted(true)
+    setAnswers(Array(getQuestions(activeTab).length).fill(null))
     setShowResult(false)
     setReviewAttempt(null)
     setUnansweredIndex(null)
     setForceUnansweredHighlight(false)
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }) } catch {}
+  }
+
+  const handleRepeatSameAttempt = (attempt) => {
+    if (attempt?.valueKey) {
+      setActiveTab(attempt.valueKey)
+    }
+    // Открываем тест сразу
+    setTestStarted(true)
+    const qLen = getQuestions(attempt?.valueKey || activeTab).length
+    setAnswers(Array(qLen).fill(null))
+    setShowResult(false)
+    setReviewAttempt(null)
+    setUnansweredIndex(null)
+    setForceUnansweredHighlight(false)
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }) } catch {}
   }
 
   // initial load for all attempts once
@@ -86,7 +105,11 @@ export default function Tests() {
         if (ignore) return
         // data.attempts = { valueKey: [ ... ] }
         attemptsCacheRef.current = data.attempts || {}
-        setAttempts(attemptsCacheRef.current[activeTab] || [])
+        // нормализуем valueKey
+        Object.keys(attemptsCacheRef.current).forEach(k => {
+          attemptsCacheRef.current[k] = (attemptsCacheRef.current[k] || []).map(a => a.valueKey ? a : { ...a, valueKey: k })
+        })
+        setAttempts((attemptsCacheRef.current[activeTab] || []))
       } catch (e) {
         if (!ignore) {
           attemptsCacheRef.current = {}
@@ -112,8 +135,9 @@ export default function Tests() {
       try {
         const data = await api.getTestAttempts(activeTab)
         if (ignore) return
-        attemptsCacheRef.current[activeTab] = data.attempts || []
-        setAttempts(data.attempts || [])
+  const list = (data.attempts || []).map(a => a.valueKey ? a : { ...a, valueKey: activeTab })
+  attemptsCacheRef.current[activeTab] = list
+  setAttempts(list)
         setReviewAttempt(null)
       } catch (e) {
         if (!ignore) setAttempts([])
@@ -308,7 +332,7 @@ export default function Tests() {
                 )
               })}
             </div>
-            <button className="bg-gray-300 text-black px-4 py-2 rounded hover:bg-gray-400" onClick={handleRestart}>Пройти ещё раз</button>
+            <button className="bg-gray-300 text-black px-4 py-2 rounded hover:bg-gray-400" onClick={handleRestart}>Повторить тест</button>
             {saving && <div className="text-xs text-slate-500 mt-2">Сохранение...</div>}
           </div>
         )}
@@ -317,7 +341,7 @@ export default function Tests() {
             attempt={reviewAttempt}
             questions={questions}
             onClose={() => setReviewAttempt(null)}
-            onNew={handleRestart}
+            onRepeat={handleRepeatSameAttempt}
           />
         )}
         {questions.length === 0 && (

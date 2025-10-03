@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 
-export function AttemptReview({ attempt, questions, onClose, onNew }) {
+export function AttemptReview({ attempt, questions, onClose, onRepeat }) {
   const closeBtnRef = useRef(null)
   useEffect(() => {
     if (attempt) {
@@ -54,13 +54,15 @@ export function AttemptReview({ attempt, questions, onClose, onNew }) {
             })}
           </div>
           <div className="flex flex-wrap gap-3 pb-1">
-            <button
-              onClick={onNew}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-green-600 text-white hover:bg-green-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-green-400/40 transition text-sm font-medium"
-            >
-              <span className="w-2 h-2 rounded-full bg-white"></span>
-              Новая попытка
-            </button>
+            {onRepeat && (
+              <button
+                onClick={() => onRepeat(attempt)}
+                className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-400/40 transition text-sm font-medium"
+              >
+                <span className="w-2 h-2 rounded-full bg-white"></span>
+                Повторить тест
+              </button>
+            )}
             <button
               onClick={onClose}
               className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-slate-200 text-slate-800 hover:bg-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-400/40 transition text-sm font-medium"
