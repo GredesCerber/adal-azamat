@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/Button.jsx'
+import { KeyTheses } from '../components/KeyTheses.jsx'
+import { KeywordNewsStrip } from '../components/KeywordNewsStrip.jsx'
 import { MONTH_VALUES } from '../data/monthValues.js'
 // Диаграмма временно удалена по запросу пользователя (TriadDiagram).
 
@@ -62,10 +64,19 @@ export default function Home() {
         <div className="content-width grid md:grid-cols-2 gap-5">
         <div className="card card-pad bg-blue-50/60 flex flex-col">
           <h3 className="font-semibold text-blue-700 mb-3">Идеологемы триады</h3>
-          <ul className="text-sm text-blue-900 space-y-2 list-disc pl-5">
-            <li><span className="font-semibold">Личность</span> – развитие честности, ответственности, самоорганизации.</li>
-            <li><span className="font-semibold">Семья</span> – укрепление доверия и взаимоподдержки.</li>
-            <li><span className="font-semibold">Общество</span> – гражданская активность и социальная справедливость.</li>
+          <ul className="text-sm text-blue-900 space-y-2 list-none pl-0">
+            <li className="flex items-start gap-2">
+              <span aria-hidden="true" className="text-xl leading-none select-none">🧑‍🎓</span>
+              <span><span className="font-semibold">Личность</span> – развитие честности, ответственности, самоорганизации.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span aria-hidden="true" className="text-xl leading-none select-none">👨‍👩‍👧‍👦</span>
+              <span><span className="font-semibold">Семья</span> – укрепление доверия и взаимоподдержки.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <span aria-hidden="true" className="text-xl leading-none select-none">🌍</span>
+              <span><span className="font-semibold">Общество</span> – гражданская активность и социальная справедливость.</span>
+            </li>
           </ul>
         </div>
         <div className="card card-pad bg-yellow-50/60 relative overflow-hidden group">
@@ -120,6 +131,9 @@ export default function Home() {
         </div>
         </div>
       </section>
+
+  {/* Ключевые тезисы (динамический набор + случайные изображения) */}
+  <KeyTheses />
 
       {/* Полноразмерный календарь ценностей */}
       <section className="section-tight pt-0">
@@ -181,6 +195,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+  {/* Новости, связанные с ключевыми словами */}
+  <KeywordNewsStrip />
     </main>
     </>
   )
