@@ -30,12 +30,12 @@ export async function getProgress(email) {
   return progressDb.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
 }
 
-export async function updateProgress(email, { completedTaskIds = [], lastPath = '/' }) {
+export async function updateProgress(email, { completedTaskIds = [], lastPath } = {}) {
   if (!progressDb) throw new Error('Progress store not initialized')
   await progressDb.read()
   const prev = progressDb.data.progress[email] || { completedTaskIds: [], lastPath: '/' }
   const mergedIds = Array.from(new Set([...(prev.completedTaskIds || []), ...(completedTaskIds || [])]))
-  progressDb.data.progress[email] = { completedTaskIds: mergedIds, lastPath: lastPath || prev.lastPath || '/' }
+  progressDb.data.progress[email] = { completedTaskIds: mergedIds, lastPath: lastPath !== undefined ? lastPath : prev.lastPath }
   await progressDb.write()
   return progressDb.data.progress[email]
 }

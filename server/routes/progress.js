@@ -14,8 +14,8 @@ export function registerProgressRoutes(app, { authMiddleware, getProgress, updat
   app.post('/api/progress', authMiddleware, async (req, res) => {
     try {
       const email = req.user.email
-      const { completedTaskIds = [], lastPath = '/' } = req.body || {}
-      await updateProgress(email, { completedTaskIds, lastPath })
+  const { completedTaskIds = [], lastPath } = req.body || {}
+  await updateProgress(email, { completedTaskIds, lastPath })
       res.json({ ok: true })
     } catch (e) {
       console.error('Update progress error', e)

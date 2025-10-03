@@ -1,54 +1,63 @@
 ## AdalAzamat – AI Contributor Quick Guide
-Purpose: let an AI make safe, minimal, idiomatic changes fast. Prefer surgical diffs over rewrites.
+Purpose: enable safe, minimal, idiomatic changes. Prefer surgical diffs over rewrites.
 
 ### Architecture (Mental Map)
-Frontend (root) React 18 + Vite + Tailwind. Optional Express API in `server/` (own `package.json`). Dev proxy: all HTTP via `/api/*` → `localhost:4000`; prod needs `VITE_API_URL`.
-Auth has two modes: demo (localStorage in `auth.jsx` / `progress.jsx`) and server (JWT + lowdb JSON). PDF certificate ONLY server-side (`server/certificate.js` + template). No client PDF libs.
-News subsystem: temporarily removed (placeholder only). Old backend route `server/routes/news.js` and RSS dependency deleted; `KeywordNewsStrip.jsx` now static.
+Frontend (root) React 18 + Vite + Tailwind. Optional Express API in `server/` (own `package.json`). Dev proxy: all HTTP via `/api/*` → `localhost:4000`; prod requires `VITE_API_URL`.
+Auth modes: demo (localStorage in `auth.jsx` / `progress.jsx`) and server (JWT + lowdb JSON). PDF certificate ONLY server-side (`server/certificate.js` + template). No client PDF libs allowed.
+News system deprecated (placeholder only) – do not reintroduce without restoring server route + rss-parser.
 
 ### Core Data Shapes
 User `{ id,email,passwordHash,firstName?,lastName?,patronymic?,fullName?,createdAt }`
-Progress `{ userId, completedTaskIds: string[], lastPath }`
+Progress `{ userId, completedTaskIds: string[], lastPath }` (merges new `completedTaskIds` without duplicates; `lastPath` persists if not supplied)
 Attempt `{ id, ts, answers:number[], result { percent, correctCount, total, perQuestion[] } }`
 Questions: grouped by `valueKey` in `src/data/questions.js`; metadata in `src/data/values.js` (`valuesMeta`). Extended keyword taxonomy in `src/data/keyTheses.js` (exported categories consumed by `KeyTheses.jsx` & news classifier).
 
 ### File Landmarks
-Pages: `src/pages/*` (lazy via React.lazy). Prefetch map lives in `components/Navbar.jsx` (extend for new heavy pages).
-Testing UI components: `src/components/tests/*` (modal pattern in `AttemptReview.jsx`).
-API wrapper: `src/api.js` (single choke point; never fetch directly in components). Add new endpoint here when creating routes.
-Persistence helpers: `server/attemptsStore.js`, `server/progressStore.js` (append + write; mirror pattern for new stores).
+Pages: `src/pages/*` (lazy via React.lazy). Prefetch map: `components/Navbar.jsx` → extend for new heavy pages.
+Unified layout shell: `components/WideAuraShell.jsx` (prop `topGap`: `normal|compact|tight`; choose smallest only where vertical space is critical).
+Animations: shared stagger system via `[data-fade]` utilities in `index.css` + `components/ui/FadeIn.jsx` (use `index` for automatic delay; avoid hardcoded inline keyframes).
+API wrapper: `src/api.js` (single choke point). Always add new backend routes here; never use raw `fetch` elsewhere.
+Persistence stores: `server/attemptsStore.js`, `server/progressStore.js` (read → mutate → write; keep schemaVersion constant; add migrations if version bump).
+Testing: unit & integration in `server/__tests__` and `src/__tests__`. Vitest + supertest. Add new tests close to feature; update CI if adding required services.
 
 ### Conventions
-Pure ESM (no `require`). Default exports ONLY for page-level or single visual component; utilities/stores use named exports.
-Always validate any `valueKey` against `valuesMeta` before read/write or attempt creation.
-Questions & keywords: single sources (`src/data/questions.js`, `src/data/keyTheses.js`). Do not inline duplicates.
-Tailwind first; extract a component if repeating >3 similar utility clusters.
-Keep changes cohesive (one feature / fix per PR / commit message).
+Pure ESM (no `require`). Default exports only for pages or one-off visual components; utilities/stores use named exports.
+Validate any `valueKey` (see QUESTION_KEYS / values meta) before accepting answers or persisting progress.
+Questions & keywords: single sources (`src/data/questions.js`, `src/data/keyTheses.js`). Never duplicate arrays inline.
+UI spacing: prefer adjusting `topGap` on `WideAuraShell` instead of ad‑hoc paddings.
+Animations: use `<FadeIn index={i}>` not custom inline styles.
+Keep changes cohesive (one issue / PR). Avoid cross‑cutting style rewrites.
 
 ### Typical Workflows
-Install root deps: `npm install`; install server deps: `npm --prefix server install`.
-Run frontend: `npm run dev`; full stack: `npm run dev:all`; analyze bundle: `npm run analyze`; prod preview: `npm run preview:prod`.
-Add server dep: run inside `server/` dir. Copy `server/.env.example` → `.env` and set `JWT_SECRET`.
+Install root deps: `npm install`; server deps: `npm --prefix server install`.
+Dev frontend: `npm run dev`; full stack: `npm run dev:all` (kills 4000 first); prod preview: `npm run preview:prod`.
+Bundle analysis: `npm run analyze`.
+Tests: `npm test` (CI runs on push/PR main). Watch: `npm run test:ui`.
+Add server dep: run inside `server/` or via `npm --prefix server install <pkg>`; ensure no client PDF libs.
 
 ### Extending the API (Safe Path)
-1) (Optional) Add store helper (mirror attempts/progress). 2) New route file `server/routes/<feature>.js`. 3) Register in `server/index.js`. 4) Add wrapper in `src/api.js` (reuse auth token logic). 5) Consume from component/context.
+1) (Optional) Add store helper (mirror attempts/progress). 2) New route: `server/routes/<feature>.js`. 3) Register in `server/index.js` (after middlewares). 4) Add wrapper in `src/api.js`. 5) Add tests (unit + route). 6) Update README / instructions if user-facing.
 
 ### (Deprecated) News System
 Removed to reduce complexity. To reintroduce: restore `rss-parser` dep, recreate `server/routes/news.js`, and replace placeholder `KeywordNewsStrip.jsx` with dynamic version (see git history prior to removal).
 
 ### Security & Reliability
-JWT (7d), bcrypt hashes, domain whitelist: `ALLOWED_DOMAINS`; CORS via `ALLOWED_ORIGINS`. Rate limiting central: `server/rateLimit.js`. Never expose filesystem paths—respond `{ error: msg }`.
-Do not reintroduce client PDF generation. Avoid rewriting full JSON stores—append through helpers.
+JWT (7d), bcrypt, domain whitelist: `ALLOWED_DOMAINS`; CORS allowlist: `ALLOWED_ORIGINS` (empty = allow all). Rate limiting: `server/rateLimit.js` (per-IP buckets, dev only). Never expose filesystem paths—return `{ error: msg }`.
+No client PDF generation. Modify certificate only via `server/certificate.js` & template PDF.
+Progress update semantics: omit `lastPath` to keep existing; duplicates in `completedTaskIds` auto-deduped.
 
 ### Pitfalls (Avoid)
-Direct `fetch` instead of `src/api.js`; duplicating questions/keywords; skipping `valuesMeta` validation; mixing CommonJS; forgetting `VITE_API_URL` in prod; editing news logic to depend on browser-only APIs server-side.
+Direct `fetch` (bypass api.js); duplicating data arrays; skipping valueKey validation; mixing CommonJS; forgetting `VITE_API_URL` for prod; editing deprecated news system; adding large layout spacers instead of `topGap`; custom ad-hoc animations when `<FadeIn>` suffices.
 
 ### Quick References
-Certificate: route `/api/certificate` & template `server/templates/certificate_template.pdf`.
-Modal/accessibility pattern: `AttemptReview.jsx`.
-Keyword images + fallback logic: `KeyTheses.jsx`.
+Certificate: routes `/api/certificate`, `/api/certificate/preview`; template `server/templates/certificate_template.pdf`.
+Attempts stats: `/api/tests/stats`; meta: `/api/tests/meta`.
+Animation system: `[data-fade]` + `FadeIn.jsx`.
+Layout shell: `WideAuraShell.jsx` (use `topGap`).
+Modal / accessibility: `components/tests/AttemptReview.jsx`.
+Rate limit examples: see `server/rateLimit.js` (authLimiter, attemptsLimiter).
 
 ### When Unsure
-Search for an existing pattern (attempts, progress). Mirror style & naming. Keep surface area minimal.
+Search existing pattern (attempts/progress) before adding new store, route, or test. Mirror naming. Keep surface area minimal & incremental.
 
 Feedback welcome—open an issue / comment if something implicit blocks automation.

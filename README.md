@@ -1,5 +1,7 @@
 # AdalAzamat
 
+![CI](https://github.com/GredesCerber/AdalAzamat/actions/workflows/tests.yml/badge.svg)
+
 Минимальная основа сайта онлайн-курса «AdalAzamat» на React + Vite + Tailwind CSS.
 
 Включает:
@@ -15,6 +17,8 @@
 - `npm run dev:all` — параллельный запуск API (порт 4000) + клиента (Vite) в режиме разработки (генерирует фавиконки перед стартом). Это НЕ прод-сборка.
 - `npm run preview:prod` — полная локальная проверка: сборка + предпросмотр
 - `npm run analyze` — сборка с отчётом по бандлу (откроет stats в браузере)
+ - `npm test` — прогон юнит‑тестов (Vitest, без watch)
+ - `npm run test:ui` — интерактивный режим (watch)
  
 Бэкенд (опционально):
 - `npm run server:dev` — запустить локальный API (порт 4000)
@@ -144,6 +148,30 @@ API (основные):
 ## Требования
 - Node.js >= 18
 - npm >= 9
+
+## Тесты
+Юнит‑тесты покрывают критичную бизнес‑логику:
+
+- `server/__tests__/attemptsStore.test.mjs` — добавление и извлечение попыток тестов (инкремент id, расчёт результата)
+- `server/__tests__/progressStore.test.mjs` — мердж прогресса без дубликатов, обновление `lastPath`
+- `src/__tests__/api.test.js` — обёртка `api`: установка заголовка Authorization, обработка ошибок и незапакованного текста
+
+Запуск:
+
+```
+npm test
+```
+
+Для режима наблюдения:
+
+```
+npm run test:ui
+```
+
+Расширение покрытия: можно добавить тесты компонентов (`AttemptReview`, `QuestionBlock`) через `@testing-library/react`.
+
+### Автоматический прогон в CI
+Каждый push / pull request в ветку `main` запускает GitHub Actions workflow (`.github/workflows/tests.yml`). Если тесты падают — Pull Request помечается красным, мердж блокируется до исправления.
 
 ## Лицензия
 Проект распространяется по лицензии MIT (см. `LICENSE`).
