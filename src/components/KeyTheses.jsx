@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+// Moved to legacy/; keeping thin re-export notice if someone imports old path.
 import { getKeyThesesCategories } from '../data/keyTheses.js'
 
 // Динамические «тезисы» для триады с расширенным набором.

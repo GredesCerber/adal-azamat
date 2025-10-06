@@ -19,13 +19,26 @@ Thumbs.db
 # Cache/Temp
 .cache/
 tmp/
+tmp-*/
+tmp-auth-db/
+tmp-progress-routes/
+tmp-test-attempts/
+tmp-test-progress/
 *.local
 *.pid
 
 # Server
+# NOTE: If server/data is used for runtime JSON stores, keep ignored; if migrating to DB, adjust.
 server/data/
 server/.env
 # (legacy nested server/server removed — directory больше не используется)
+
+# Generated certificates or exported PDFs (avoid committing large/bilingual runtime exports)
+*.certificate.pdf
+*-certificate.pdf
+*сертификат*.pdf
+*сертификат*.PDF
+*BIRTUTAS*.pdf
 
 # Test/coverage
 coverage/

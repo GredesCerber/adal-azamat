@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import express from 'express'
+import compression from 'compression'
 import cors from 'cors'
 import morgan from 'morgan'
 import jwt from 'jsonwebtoken'
@@ -20,6 +21,12 @@ import { PORT, JWT_SECRET, TOTAL_TASKS, ALLOWED_DOMAINS, ALLOWED_ORIGINS, NODE_E
 import { QUESTION_KEYS } from './questions.js'
 
 const app = express()
+// Response compression (gzip by default) for JSON & text; PDF route will stream already compressed enough
+app.use(compression({ filter: (req, res) => {
+  // Skip if already encoded or small
+  if (res.getHeader('Content-Encoding')) return false
+  return compression.filter(req, res)
+} }))
 // Config centralized in config.js
 
 // Attach a short request id for traceability before logging middleware
@@ -61,6 +68,13 @@ app.use(cors({
   credentials: false,
 }))
 app.use(express.json())
+// Lightweight static caching headers for immutable assets (served by frontend server / reverse proxy in prod)
+app.use((req, res, next) => {
+  if (req.method === 'GET' && /\.(js|css|woff2?|ttf|otf|eot|png|jpe?g|gif|svg|webp)$/i.test(req.url)) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+  }
+  next()
+})
 // Development concise logs; in production emit structured logs
 if (NODE_ENV === 'production') {
   app.use(morgan('{"time": ":date[iso]", "id": ":id", "method": ":method", "url": ":url", "status": ":status", "len": ":res[content-length]", "dur": ":response-time"}'))

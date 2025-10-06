@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useI18n } from '../i18n.jsx'
 import { useAuth } from '../auth.jsx'
@@ -43,6 +43,24 @@ export default function Navbar() {
     if (loader) {
       // Fire and forget
       loader()
+    }
+  }, [prefetchMap])
+
+  // Idle warm-up: after mount, prefetch secondary routes with low priority
+  useEffect(() => {
+    const warmList = ['/login', '/register', '/certificate']
+    const run = () => {
+      warmList.forEach((p, i) => {
+        setTimeout(() => {
+          const loader = prefetchMap[p]
+          if (loader) loader()
+        }, 300 * i)
+      })
+    }
+    if ('requestIdleCallback' in window) {
+      window.requestIdleCallback(run, { timeout: 3000 })
+    } else {
+      setTimeout(run, 1500)
     }
   }, [prefetchMap])
 

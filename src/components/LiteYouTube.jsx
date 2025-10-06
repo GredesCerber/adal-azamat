@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 
+// Legacy lightweight YouTube embed (moved under legacy/ directory doc). Consider deletion.
 export default function LiteYouTube({ id, title }) {
   const [activated, setActivated] = useState(false)
   const poster = useMemo(() => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, [id])

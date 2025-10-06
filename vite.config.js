@@ -26,24 +26,26 @@ export default defineConfig(({ mode }) => {
       },
       rollupOptions: {
         output: {
-          // More deterministic filenames for long-term caching
+          // Deterministic hashed filenames for caching
           chunkFileNames: 'assets/js/[name]-[hash].js',
-          entryFileNames: 'assets/js/[name]-[hash].js',
-          assetFileNames: ({ name }) => {
-            if (/\.css$/i.test(name ?? '')) return 'assets/css/[name]-[hash][extname]'
-            if (/\.(png|jpe?g|gif|svg|webp|ico)$/i.test(name ?? '')) return 'assets/img/[name]-[hash][extname]'
-            if (/\.(woff2?|ttf|otf|eot)$/i.test(name ?? '')) return 'assets/fonts/[name]-[hash][extname]'
-            return 'assets/[name]-[hash][extname]'
-          },
-          manualChunks(id) {
-            if (id.includes('node_modules')) {
-              if (id.includes('react-router')) return 'vendor-router'
-              if (id.includes('react')) return 'vendor-react'
-              return 'vendor'
-            }
+            entryFileNames: 'assets/js/[name]-[hash].js',
+            assetFileNames: ({ name }) => {
+              if (/\.css$/i.test(name ?? '')) return 'assets/css/[name]-[hash][extname]'
+              if (/\.(png|jpe?g|gif|svg|webp|ico)$/i.test(name ?? '')) return 'assets/img/[name]-[hash][extname]'
+              if (/\.(woff2?|ttf|otf|eot)$/i.test(name ?? '')) return 'assets/fonts/[name]-[hash][extname]'
+              return 'assets/[name]-[hash][extname]'
+            },
+            manualChunks(id) {
+              // Guard against undefined id
+              if (!id) return
+              if (id.includes('node_modules')) {
+                if (id.includes('react-router')) return 'vendor-router'
+                if (id.includes('react')) return 'vendor-react'
+                return 'vendor'
+              }
+            },
           },
         },
-      },
       // Smaller modern bundles while keeping compatibility with most browsers
       minify: 'esbuild',
       // Inline small assets to reduce requests
