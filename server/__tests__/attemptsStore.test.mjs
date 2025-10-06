@@ -21,17 +21,18 @@ describe('attemptsStore', () => {
     await fs.writeFile(file, JSON.stringify({ schemaVersion: 1, attempts: {} }), 'utf8')
   })
 
-  it('adds first attempt with incremental id', async () => {
+  it('adds attempt with string nanoid id', async () => {
     const subset = QUESTION_KEYS[valueKey].slice(0,3)
     const { attempt } = await addAttempt(email, valueKey, subset)
-    expect(attempt.id).toBe(1)
+    expect(typeof attempt.id).toBe('string')
+    expect(attempt.id.length).toBeGreaterThanOrEqual(6)
     expect(attempt.result.total).toBe(QUESTION_KEYS[valueKey].length)
   })
 
-  it('increments id for subsequent attempts', async () => {
-    await addAttempt(email, valueKey, QUESTION_KEYS[valueKey].slice(0,3))
-    const { attempt } = await addAttempt(email, valueKey, QUESTION_KEYS[valueKey].slice(0,3))
-    expect(attempt.id).toBe(2)
+  it('second attempt has different id', async () => {
+    const { attempt: first } = await addAttempt(email, valueKey, QUESTION_KEYS[valueKey].slice(0,3))
+    const { attempt: second } = await addAttempt(email, valueKey, QUESTION_KEYS[valueKey].slice(0,3))
+    expect(second.id).not.toBe(first.id)
   })
 
   it('getAttempts returns array with attempts', async () => {

@@ -21,6 +21,11 @@ async function request(path, options = {}) {
   const token = getToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const res = await fetch(base + path, { ...options, headers })
+  // Global 401 handling: clear session + broadcast event so app can redirect (listener optional)
+  if (res.status === 401) {
+    try { localStorage.removeItem('adalazamat.session') } catch {}
+    try { window.dispatchEvent(new CustomEvent('adalazamat:unauthorized')) } catch {}
+  }
   if (!res.ok) {
     const text = await res.text().catch(() => '')
     let data

@@ -2,6 +2,7 @@ import path from 'node:path'
 import { Low } from 'lowdb'
 import { JSONFile } from 'lowdb/node'
 import { scoreAttempt } from './questions.js'
+import { nanoid } from 'nanoid'
 
 const ATTEMPTS_SCHEMA_VERSION = 1
 let attemptsDb
@@ -31,7 +32,7 @@ export async function addAttempt(email, valueKey, answers) {
   const container = (attemptsDb.data.attempts[email] ||= {})
   const arr = (container[valueKey] ||= [])
   const result = scoreAttempt(valueKey, answers)
-  const attempt = { id: arr.length + 1, ts: Date.now(), answers, result }
+  const attempt = { id: nanoid(8), ts: Date.now(), answers, result }
   arr.push(attempt)
   await attemptsDb.write()
   return { attempt, attempts: arr }

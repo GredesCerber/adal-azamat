@@ -69,6 +69,36 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
   }
 }
 
+async function generateFallbackPdf({ fullName, email, statusLine }) {
+  const doc = await PDFLibDocument.create()
+  doc.registerFontkit(pdfLibFontkit)
+  const page = doc.addPage([595, 842])
+  const candidateFontPaths = [
+    'C:/Windows/Fonts/arial.ttf',
+    'C:/Windows/Fonts/ARIAL.TTF',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+    path.join(__dirname, 'templates', 'DejaVuSans.ttf'),
+  ]
+  let font = null
+  for (const p of candidateFontPaths) {
+    try { if (fs.existsSync(p)) { const bytes = fs.readFileSync(p); font = await doc.embedFont(bytes, { subset: true }); break } } catch { /* ignore */ }
+  }
+  // Fallback sanitizer: replace non-ASCII if no font embedded
+  const sanitize = (txt) => {
+    if (font) return txt || ''
+    return (txt || '').replace(/[^\x20-\x7E]/g, '?')
+  }
+  function safeDraw(text, x, y, size) {
+    try { page.drawText(sanitize(text), { x, y, size, font: font || undefined }) } catch (e) { /* ignore draw errors */ }
+  }
+  safeDraw('AdalAzamat Certificate', 50, 780, 20)
+  safeDraw(fullName || email, 50, 740, 18)
+  safeDraw(statusLine || 'Preview Certificate', 50, 710, 12)
+  safeDraw(new Date().toLocaleDateString('ru-RU'), 50, 690, 12)
+  return await doc.save()
+}
+
 // registerCertificateRoutes now prefers external progress accessor (getProgress) if provided
 export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS, getProgress }) {
   app.get('/api/certificate', authMiddleware, async (req, res) => {
@@ -85,11 +115,11 @@ export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS
         email,
         statusLine: `Все задания выполнены (${completedCount}/${TOTAL_TASKS}).`,
       })
-      if (!templateBytes) return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
+      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: `Все задания выполнены (${completedCount}/${TOTAL_TASKS}).` })
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Cache-Control', 'no-store')
       setAttachmentHeaders(res, `certificate_${fullName || email}`)
-      return res.end(Buffer.from(templateBytes))
+      return res.end(Buffer.from(bytes))
     } catch (e) {
       console.error('Certificate generation error:', e)
       if (!res.headersSent) res.status(500).json({ error: 'Certificate generation failed' })
@@ -107,11 +137,11 @@ export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS
         email,
         statusLine: 'Предварительный сертификат (задания не завершены).',
       })
-      if (!templateBytes) return res.status(500).json({ error: 'Template PDF отсутствует на сервере' })
+      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: 'Предварительный сертификат (задания не завершены).' })
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Cache-Control', 'no-store')
       setAttachmentHeaders(res, `certificate_preview_${fullName || email}`)
-      return res.end(Buffer.from(templateBytes))
+      return res.end(Buffer.from(bytes))
     } catch (e) {
       console.error('Preview certificate error:', e)
       if (!res.headersSent) res.status(500).json({ error: 'Preview generation failed' })

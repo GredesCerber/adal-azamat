@@ -17,6 +17,17 @@ export function registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMi
       email = String(email).trim().toLowerCase()
       if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Invalid email length' })
       if (password.length < 6 || password.length > 128) return res.status(400).json({ error: 'Password length 6-128 required' })
+      // Sanitize name fields (trim + length limit 1..100 when provided)
+      const sanitize = (s) => {
+        if (s === undefined || s === null) return undefined
+        const v = String(s).trim()
+        if (!v) return undefined
+        return v.slice(0, 100)
+      }
+      fullName = sanitize(fullName)
+      firstName = sanitize(firstName)
+      lastName = sanitize(lastName)
+      patronymic = sanitize(patronymic)
       // If ALLOWED_DOMAINS configured, enforce; otherwise allow any syntactically valid email
       const domain = email.split('@')[1]
       if (allowedDomains.length && !allowedDomains.includes(domain)) {
