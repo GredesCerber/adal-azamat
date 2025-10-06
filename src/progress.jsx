@@ -2,58 +2,48 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useAuth } from './auth.jsx'
 import { api } from './api.js'
 
-const KEY = 'adalazamat.progress'
-
-function loadAll() {
-  try {
-    const raw = localStorage.getItem(KEY)
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
-
-function saveAll(data) {
-  localStorage.setItem(KEY, JSON.stringify(data))
-}
-
 const ProgressContext = createContext({
-  progress: { completedTaskIds: [], lastPath: '/' },
+  progress: { completedTaskIds: [], lastPath: '/', passedTestKeys: [] },
   markTaskCompleted: () => {},
   isTaskCompleted: () => false,
   setLastPath: () => {},
   reset: () => {},
+  isTestPassed: () => false,
+  addPassedTestKey: () => {},
 })
 
 export function ProgressProvider({ children }) {
   const { user } = useAuth()
-  const [progress, setProgress] = useState({ completedTaskIds: [], lastPath: '/' })
+  const [progress, setProgress] = useState({ completedTaskIds: [], lastPath: '/', passedTestKeys: [] })
 
   useEffect(() => {
     const load = async () => {
-      if (import.meta.env.VITE_API_URL && user?.email) {
-        try {
-          const server = await api.getProgress()
-          setProgress({ completedTaskIds: server.completedTaskIds || [], lastPath: server.lastPath || '/' })
-          return
-        } catch {}
+      if (!user?.email) {
+        setProgress({ completedTaskIds: [], lastPath: '/' })
+        return
       }
-      const all = loadAll()
-      const key = user?.email || 'anonymous'
-      const p = all[key] || { completedTaskIds: [], lastPath: '/' }
-      setProgress(p)
+      try {
+        const server = await api.getProgress()
+        setProgress({
+          completedTaskIds: server.completedTaskIds || [],
+          lastPath: server.lastPath || '/',
+          passedTestKeys: server.passedTestKeys || [],
+        })
+      } catch (e) {
+        console.debug('[progress] failed to fetch server progress', e)
+        setProgress({ completedTaskIds: [], lastPath: '/' })
+      }
     }
     load()
   }, [user?.email])
 
   const persist = useCallback(async (next) => {
-    if (import.meta.env.VITE_API_URL && user?.email) {
-      try { await api.saveProgress(next) } catch {}
+    if (!user?.email) return
+    try {
+      await api.saveProgress(next)
+    } catch (e) {
+      console.debug('[progress] save failed', e)
     }
-    const all = loadAll()
-    const key = user?.email || 'anonymous'
-    all[key] = next
-    saveAll(all)
   }, [user?.email])
 
   const markTaskCompleted = useCallback((taskId) => {
@@ -66,6 +56,15 @@ export function ProgressProvider({ children }) {
   }, [persist])
 
   const isTaskCompleted = useCallback((taskId) => progress.completedTaskIds.includes(taskId), [progress.completedTaskIds])
+  const isTestPassed = useCallback((valueKey) => (progress.passedTestKeys || []).includes(valueKey), [progress.passedTestKeys])
+  const addPassedTestKey = useCallback((valueKey) => {
+    setProgress(prev => {
+      if ((prev.passedTestKeys || []).includes(valueKey)) return prev
+      const next = { ...prev, passedTestKeys: [...(prev.passedTestKeys || []), valueKey] }
+      persist(next)
+      return next
+    })
+  }, [persist])
 
   const setLastPath = useCallback((path) => {
     setProgress((prev) => {
@@ -76,12 +75,13 @@ export function ProgressProvider({ children }) {
   }, [persist])
 
   const reset = useCallback(() => {
-    const next = { completedTaskIds: [], lastPath: '/' }
+    if (!user?.email) return
+    const next = { completedTaskIds: [], lastPath: '/', passedTestKeys: [] }
     setProgress(next)
     persist(next)
-  }, [persist])
+  }, [persist, user?.email])
 
-  const value = useMemo(() => ({ progress, markTaskCompleted, isTaskCompleted, setLastPath, reset }), [progress, markTaskCompleted, isTaskCompleted, setLastPath, reset])
+  const value = useMemo(() => ({ progress, markTaskCompleted, isTaskCompleted, isTestPassed, addPassedTestKey, setLastPath, reset }), [progress, markTaskCompleted, isTaskCompleted, isTestPassed, addPassedTestKey, setLastPath, reset])
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>
 }

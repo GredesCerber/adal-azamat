@@ -3,6 +3,7 @@ import path from 'node:path'
 import { PDFDocument as PDFLibDocument } from 'pdf-lib'
 import pdfLibFontkit from '@pdf-lib/fontkit'
 import { fileURLToPath } from 'node:url'
+import { QUESTION_KEYS } from './questions.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -108,14 +109,21 @@ export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS
       const user = db.data.users.find((u) => u.email === email)
       const progress = await (typeof getProgress === 'function' ? getProgress(email) : Promise.resolve({ completedTaskIds: [], lastPath: '/' }))
       const completedCount = (progress.completedTaskIds || []).length
-      if (completedCount < TOTAL_TASKS) return res.status(400).json({ error: 'Not completed' })
+      const passedTestKeys = Array.isArray(progress.passedTestKeys) ? progress.passedTestKeys : []
+      const totalTests = Object.keys(QUESTION_KEYS)
+      const passedTestsCount = passedTestKeys.length
+      const allTasksDone = completedCount >= TOTAL_TASKS
+      const allTestsPassed = passedTestsCount >= totalTests.length && totalTests.every(k => passedTestKeys.includes(k))
+      if (!allTasksDone || !allTestsPassed) {
+        return res.status(400).json({ error: 'Not completed' })
+      }
       const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
       const templateBytes = await tryGenerateFromTemplate({
         fullName,
         email,
-        statusLine: `Все задания выполнены (${completedCount}/${TOTAL_TASKS}).`,
+        statusLine: `Все задания и тесты выполнены (задания ${completedCount}/${TOTAL_TASKS}, тесты ${passedTestsCount}/${totalTests.length}).`,
       })
-      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: `Все задания выполнены (${completedCount}/${TOTAL_TASKS}).` })
+      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: `Все задания и тесты выполнены (задания ${completedCount}/${TOTAL_TASKS}, тесты ${passedTestsCount}/${totalTests.length}).` })
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Cache-Control', 'no-store')
       setAttachmentHeaders(res, `certificate_${fullName || email}`)
@@ -135,9 +143,9 @@ export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS
       const templateBytes = await tryGenerateFromTemplate({
         fullName,
         email,
-        statusLine: 'Предварительный сертификат (задания не завершены).',
+        statusLine: 'Предварительный сертификат (требуются все задания и тесты).',
       })
-      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: 'Предварительный сертификат (задания не завершены).' })
+      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: 'Предварительный сертификат (требуются все задания и тесты).' })
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Cache-Control', 'no-store')
       setAttachmentHeaders(res, `certificate_preview_${fullName || email}`)

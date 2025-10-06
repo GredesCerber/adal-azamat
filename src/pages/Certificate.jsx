@@ -3,6 +3,7 @@ import { useAuth } from '../auth.jsx'
 import { useProgress } from '../progress.jsx'
 import { useI18n } from '../i18n.jsx'
 import { api } from '../api.js'
+import { valuesMeta } from '../data/questions.js'
 
 const TOTAL_TASKS = 5 // matches Activities.jsx fakeActivities
 
@@ -12,7 +13,16 @@ export default function Certificate() {
   const { progress } = useProgress()
 
   const completedCount = progress.completedTaskIds.length
-  const allDone = completedCount >= TOTAL_TASKS
+  const tasksProgress = completedCount / TOTAL_TASKS
+  const totalTests = valuesMeta.length
+  const passedTests = (progress.passedTestKeys || [])
+  const passedTestsCount = passedTests.length
+  const testsProgress = totalTests ? passedTestsCount / totalTests : 0
+  const allTasksDone = completedCount >= TOTAL_TASKS
+  const allTestsPassed = totalTests > 0 && passedTestsCount === totalTests && valuesMeta.every(v => passedTests.includes(v.key))
+  const allDone = allTasksDone && allTestsPassed
+
+  const missingTests = valuesMeta.filter(v => !passedTests.includes(v.key))
 
   const displayName = useMemo(() => {
     if (!user) return 'user'
@@ -77,13 +87,32 @@ export default function Certificate() {
         <p className="text-slate-700">{t('certificate.needAuth')}</p>
       ) : (
         <div className="space-y-3">
-          <p className="text-slate-700">
-            {t('certificate.status', { done: String(completedCount), total: String(TOTAL_TASKS) })}
-          </p>
+          <div className="space-y-2">
+            <p className="text-slate-700 font-medium">Интерактивные задания: {completedCount}/{TOTAL_TASKS}</p>
+            <div className="h-2 w-full bg-slate-200 rounded overflow-hidden">
+              <div className="h-full bg-blue-500 transition-all" style={{ width: `${Math.min(100, Math.round(tasksProgress*100))}%` }} />
+            </div>
+            <p className="text-slate-700 font-medium">Тесты: {passedTestsCount}/{totalTests}</p>
+            <div className="h-2 w-full bg-slate-200 rounded overflow-hidden">
+              <div className="h-full bg-green-500 transition-all" style={{ width: `${Math.min(100, Math.round(testsProgress*100))}%` }} />
+            </div>
+            <div className="mt-2">
+              <p className="text-slate-700 text-sm">Итоговый прогресс: {Math.round(((tasksProgress + testsProgress)/2)*100)}%</p>
+              <div className="h-2 w-full bg-slate-200 rounded overflow-hidden">
+                <div className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-green-500 transition-all" style={{ width: `${Math.min(100, Math.round(((tasksProgress + testsProgress)/2)*100))}%` }} />
+              </div>
+            </div>
+          </div>
           {!allDone && (
             <div className="space-y-3">
               <div className="p-3 rounded bg-yellow-50 text-yellow-900 border border-yellow-200">
-                {t('certificate.notReady')}
+                {t('certificate.notReady')}<br />
+                {!allTasksDone && (
+                  <span className="block text-xs mt-1">Не завершены интерактивные задания.</span>
+                )}
+                {!allTestsPassed && (
+                  <span className="block text-xs mt-1">Не пройдены тесты: {missingTests.map(m => m.label).join(', ') || '—'}</span>
+                )}
               </div>
               <button onClick={preview} className="inline-flex items-center justify-center rounded-md bg-slate-600 px-4 py-2 text-white text-sm font-medium hover:bg-slate-700">
                 {t('certificate.preview')}

@@ -1,9 +1,11 @@
 import { useEffect, useState, useRef, useMemo } from 'react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
+import { useProgress } from '../progress.jsx'
 import { valuesMeta as valuesMeta, getQuestions } from '../data/questions.js'
 import { QuestionBlock } from '../components/tests/QuestionBlock.jsx'
 import { AttemptsList } from '../components/tests/AttemptsList.jsx'
+import { Sparkline } from '../components/tests/Sparkline.jsx'
 import { AttemptReview } from '../components/tests/AttemptReview.jsx'
 import WideAuraShell from '../components/WideAuraShell.jsx'
 import { FadeIn } from '../components/ui/FadeIn.jsx'
@@ -25,6 +27,32 @@ export default function Tests() {
   const [forceUnansweredHighlight, setForceUnansweredHighlight] = useState(false)
   const questionRefs = useRef([])
   const { user } = useAuth()
+  const { isTestPassed, addPassedTestKey } = useProgress()
+  // --- Debug / Log Controls (similar approach to Activities) -----------------
+  const PASS_THRESHOLD = 80
+  const DEBUG_TESTS = (() => {
+    try {
+      const qs = new URLSearchParams(window.location.search)
+      if (qs.get('testsDebug') === '0') return false
+      if (qs.has('testsDebug') || qs.get('debugTests') === '1') return true
+      if (window.__TESTS_DEBUG === true) return true
+      if (localStorage.getItem('TESTS_DEBUG') === '1') return true
+      return false
+    } catch { return false }
+  })()
+  const [attemptEvents, setAttemptEvents] = useState([]) // rolling log
+  useEffect(() => {
+    try {
+      window.__TESTS_DEBUG = DEBUG_TESTS
+      window.__testsToggleDebug = () => {
+        try {
+          const next = !(localStorage.getItem('TESTS_DEBUG') === '1')
+          localStorage.setItem('TESTS_DEBUG', next ? '1' : '0')
+          window.location.reload()
+        } catch {}
+      }
+    } catch {}
+  }, [DEBUG_TESTS])
 
   const questions = useMemo(() => getQuestions(activeTab), [activeTab])
 
@@ -57,11 +85,37 @@ export default function Tests() {
         const withKey = resp.attempts.map(a => a.valueKey ? a : { ...a, valueKey: activeTab })
         setAttempts(withKey)
         attemptsCacheRef.current[activeTab] = withKey
+        if (withKey.length) {
+          const last = withKey[withKey.length - 1]
+          const passed = last.result.percent >= PASS_THRESHOLD
+          if (passed) {
+            try { addPassedTestKey(activeTab) } catch {}
+          }
+          setAttemptEvents(prev => {
+            const entry = { ts: Date.now(), id: last.id, valueKey: activeTab, percent: last.result.percent, correct: last.result.correctCount, total: last.result.total, passed }
+            const next = [...prev, entry]
+            if (next.length > 80) next.splice(0, next.length - 80)
+            return next
+          })
+        }
       } else {
         const data = await api.getTestAttempts(activeTab)
         const list = (data.attempts || []).map(a => a.valueKey ? a : { ...a, valueKey: activeTab })
         setAttempts(list)
         attemptsCacheRef.current[activeTab] = list
+        if (list.length) {
+          const last = list[list.length - 1]
+          const passed = last.result.percent >= PASS_THRESHOLD
+          if (passed) {
+            try { addPassedTestKey(activeTab) } catch {}
+          }
+          setAttemptEvents(prev => {
+            const entry = { ts: Date.now(), id: last.id, valueKey: activeTab, percent: last.result.percent, correct: last.result.correctCount, total: last.result.total, passed }
+            const next = [...prev, entry]
+            if (next.length > 80) next.splice(0, next.length - 80)
+            return next
+          })
+        }
       }
     } catch (e) {
       console.error(e)
@@ -151,6 +205,8 @@ export default function Tests() {
   const correctCount = useMemo(() => answers.filter((ans, idx) => ans === questions[idx]?.correct).length, [answers, questions])
   const percent = questions.length ? Math.round((correctCount / questions.length) * 100) : 0
   const answeredCount = answers.filter(a => a != null).length
+  // Collect percent history for active valueKey (attempts already normalized)
+  const percentHistory = useMemo(() => (attempts || []).map(a => a.result?.percent).filter(p => typeof p === 'number'), [attempts])
 
   return (
     <WideAuraShell title="Тесты по ценностям" maxInner="max-w-5xl" topGap="tight">
@@ -179,7 +235,14 @@ export default function Tests() {
                     try { window.scrollTo({ top: 0, behavior: 'smooth' }) } catch {}
                   }}
                 >
-                  {v.label}
+                  <span className="inline-flex items-center gap-2">
+                    <span>{v.label}</span>
+                    {isTestPassed(v.key) && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white text-[10px] font-semibold px-2 py-0.5">
+                        ✓ 80%+
+                      </span>
+                    )}
+                  </span>
                 </button>
               ))}
             </div>
@@ -246,11 +309,19 @@ export default function Tests() {
               </div>
             )}
             {user && attempts.length > 0 && (
-              <AttemptsList
-                activeTab={activeTab}
-                attempts={attempts}
-                onSelectAttempt={(a) => { setReviewAttempt(a); setTestStarted(false); setShowResult(false) }}
-              />
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="sr-only">История попыток</h3>
+                  {percentHistory.length > 1 && (
+                    <Sparkline data={percentHistory.slice(-24)} passThreshold={PASS_THRESHOLD} />
+                  )}
+                </div>
+                <AttemptsList
+                  activeTab={activeTab}
+                  attempts={attempts}
+                  onSelectAttempt={(a) => { setReviewAttempt(a); setTestStarted(false); setShowResult(false) }}
+                />
+              </div>
             )}
           </>
         )}
@@ -306,7 +377,14 @@ export default function Tests() {
         {questions.length > 0 && showResult && !reviewAttempt && (
           <div>
             <FadeIn index={0}>
-              <div className="text-xl font-semibold mb-4">Ваш результат: {percent}%</div>
+              <div className="text-xl font-semibold mb-2">Ваш результат: {percent}%</div>
+              <div className="mb-4">
+                {percent >= PASS_THRESHOLD ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white py-1 px-3 text-xs font-semibold tracking-wide shadow-sm">✓ Тест пройден (≥ {PASS_THRESHOLD}%)</span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-red-600 text-white py-1 px-3 text-xs font-semibold tracking-wide shadow-sm">✕ Недостаточно (нужно ≥ {PASS_THRESHOLD}%)</span>
+                )}
+              </div>
               <div className="mb-4">Правильных ответов: {correctCount} из {questions.length}</div>
             </FadeIn>
             <div className="mb-6 space-y-3">
@@ -342,6 +420,40 @@ export default function Tests() {
           </div>
         )}
       </div>
+      {/* Attempts pass/fail compact log (always visible if there are any attempts) */}
+      {attemptEvents.length > 0 && (
+        <div className="mt-10 mb-16">
+          <div className="text-xs font-medium text-slate-600 mb-1 flex items-center gap-2">
+            <span>Журнал попыток (порог {PASS_THRESHOLD}%)</span>
+            <button
+              type="button"
+              onClick={() => { try { navigator.clipboard.writeText(JSON.stringify(attemptEvents, null, 2)) } catch {} }}
+              className="text-[10px] px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700"
+            >Скопировать JSON</button>
+            <button
+              type="button"
+              onClick={() => setAttemptEvents([])}
+              className="text-[10px] px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700"
+            >Очистить</button>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3 text-[11px] max-h-60 overflow-auto space-y-1 font-mono leading-snug">
+            {[...attemptEvents].slice().reverse().map((ev,i) => (
+              <div key={i} className="flex gap-3 items-center">
+                <span className="text-slate-400 shrink-0">{new Date(ev.ts).toLocaleTimeString()}</span>
+                <span className={[
+                  'px-1 rounded text-[9px] uppercase tracking-wide',
+                  ev.passed ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'
+                ].join(' ')}>{ev.passed ? 'PASS' : 'FAIL'}</span>
+                <span className="text-slate-700">{ev.percent}% ({ev.correct}/{ev.total}) • {ev.valueKey}</span>
+                <span className="text-slate-400">#{ev.id}</span>
+              </div>
+            ))}
+          </div>
+          {DEBUG_TESTS && (
+            <div className="mt-2 text-[10px] text-slate-500">Toggle: window.__testsToggleDebug()</div>
+          )}
+        </div>
+      )}
       {/* Global bottom sticky bar spanning full inner width (matches top progress bar) */}
       {testStarted && !showResult && (
         <div className="sticky bottom-0 z-40 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/75 border-t">

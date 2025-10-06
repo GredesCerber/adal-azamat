@@ -5,6 +5,7 @@ import { scoreAttempt } from './questions.js'
 import { nanoid } from 'nanoid'
 
 const ATTEMPTS_SCHEMA_VERSION = 1
+const DEBUG_ATTEMPTS = process.env.DEBUG_ATTEMPTS === '1'
 let attemptsDb
 
 export async function initAttemptsStore(dataDir) {
@@ -32,8 +33,26 @@ export async function addAttempt(email, valueKey, answers) {
   const container = (attemptsDb.data.attempts[email] ||= {})
   const arr = (container[valueKey] ||= [])
   const result = scoreAttempt(valueKey, answers)
+  if (DEBUG_ATTEMPTS) {
+    console.debug('[attemptsStore][scoreAttempt]', {
+      email,
+      valueKey,
+      answersLength: answers.length,
+      correct: result.correctCount,
+      total: result.total,
+      percent: result.percent,
+    })
+  }
   const attempt = { id: nanoid(8), ts: Date.now(), answers, result }
   arr.push(attempt)
+  if (DEBUG_ATTEMPTS) {
+    console.debug('[attemptsStore][addAttempt]', {
+      email,
+      valueKey,
+      attemptId: attempt.id,
+      attemptsForValue: arr.length,
+    })
+  }
   await attemptsDb.write()
   return { attempt, attempts: arr }
 }

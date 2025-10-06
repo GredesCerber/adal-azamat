@@ -1,5 +1,6 @@
 // Attempts (test results) routes
 import { addAttempt, getAttempts, getAttempt, getAllAttempts } from '../attemptsStore.js'
+import { getProgress, updateProgress } from '../progressStore.js'
 import { QUESTION_KEYS } from '../questions.js'
 import { attemptsLimiter } from '../rateLimit.js'
 
@@ -23,6 +24,19 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
       const email = req.user.email
       const { attempt, attempts } = await addAttempt(email, valueKey, sanitized)
       console.log(`[TEST] Stored attempt #${attempt.id} for ${email} (${valueKey})`)
+      // Auto-mark passed test if >=80%
+      try {
+        if (attempt.result?.percent >= 80) {
+          const prog = await getProgress(email)
+          const already = (prog.passedTestKeys || []).includes(valueKey)
+          if (!already) {
+            await updateProgress(email, { passedTestKeys: [valueKey] })
+            console.log(`[TEST] Marked test passed for ${email} -> ${valueKey}`)
+          }
+        }
+      } catch (e) {
+        console.warn('Auto mark passed test failed', e)
+      }
       res.json({ attempt, attempts })
     } catch (e) {
       console.error('Store attempt error', e)

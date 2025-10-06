@@ -10,6 +10,7 @@ import { nanoid } from 'nanoid'
 import { registerCertificateRoutes } from '../certificate.js'
 import { registerProgressRoutes } from '../routes/progress.js'
 import { initProgressStore, updateProgress, getProgress } from '../progressStore.js'
+import { QUESTION_KEYS } from '../questions.js'
 
 function buildApp(totalTasks = 2) {
   const app = express()
@@ -68,10 +69,16 @@ describe('Certificate routes', () => {
     expect(res.status).toBe(400)
   })
 
-  it('certificate returns PDF after completion', async () => {
-    // Mark enough tasks as completed (simulate progress store directly)
+  it('still blocked when tasks completed but tests not passed', async () => {
     const taskIds = ['t1','t2','t3']
     await updateProgress(email, { completedTaskIds: taskIds })
+    const res = await request(app).get('/api/certificate').set('Authorization', `Bearer ${token}`)
+    expect(res.status).toBe(400)
+  })
+
+  it('returns PDF after tasks and all tests passed', async () => {
+    const allKeys = Object.keys(QUESTION_KEYS)
+    await updateProgress(email, { completedTaskIds: ['t1','t2','t3'], passedTestKeys: allKeys })
     const res = await request(app).get('/api/certificate').set('Authorization', `Bearer ${token}`)
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toMatch(/pdf/)
