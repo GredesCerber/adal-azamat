@@ -1,63 +1,77 @@
 ## AdalAzamat – AI Contributor Quick Guide
-Purpose: enable safe, minimal, idiomatic changes. Prefer surgical diffs over rewrites.
+Goal: enable safe, minimal, context‑aware changes. Prefer surgical diffs; never reformat unrelated code.
 
-### Architecture (Mental Map)
-Frontend (root) React 18 + Vite + Tailwind. Optional Express API in `server/` (own `package.json`). Dev proxy: all HTTP via `/api/*` → `localhost:4000`; prod requires `VITE_API_URL`.
-Auth modes: demo (localStorage in `auth.jsx` / `progress.jsx`) and server (JWT + lowdb JSON). PDF certificate ONLY server-side (`server/certificate.js` + template). No client PDF libs allowed.
-News system deprecated (placeholder only) – do not reintroduce without restoring server route + rss-parser.
+### 1. Architecture Snapshot
+SPA (React 18 + Vite + Tailwind) at repo root. Optional Express API in `server/` (own `package.json`). Dev: `/api/*` proxied to `localhost:4000`. Prod: set `VITE_API_URL` env.
+Auth modes: demo (localStorage in `auth.jsx` / `progress.jsx`) OR server (JWT + lowdb JSON stores). PDF certificate only server-side via `server/certificate.js` + template. No client PDF libs.
+Removed systems: news/keyTheses taxonomy, dynamic favicon generation, YouTube/galleries.
 
-### Core Data Shapes
+### 2. Core Data Models
 User `{ id,email,passwordHash,firstName?,lastName?,patronymic?,fullName?,createdAt }`
-Progress `{ userId, completedTaskIds: string[], lastPath }` (merges new `completedTaskIds` without duplicates; `lastPath` persists if not supplied)
+Progress `{ userId, completedTaskIds:string[], lastPath }` (merge: dedupe; omit `lastPath` to keep old)
 Attempt `{ id, ts, answers:number[], result { percent, correctCount, total, perQuestion[] } }`
-Questions: grouped by `valueKey` in `src/data/questions.js`; metadata in `src/data/values.js` (`valuesMeta`). Extended keyword taxonomy in `src/data/keyTheses.js` (exported categories consumed by `KeyTheses.jsx` & news classifier).
+Questions grouped by `valueKey`: `src/data/questions.js`; value meta: `src/data/values.js`.
 
-### File Landmarks
-Pages: `src/pages/*` (lazy via React.lazy). Prefetch map: `components/Navbar.jsx` → extend for new heavy pages.
-Unified layout shell: `components/WideAuraShell.jsx` (prop `topGap`: `normal|compact|tight`; choose smallest only where vertical space is critical).
-Animations: shared stagger system via `[data-fade]` utilities in `index.css` + `components/ui/FadeIn.jsx` (use `index` for automatic delay; avoid hardcoded inline keyframes).
-API wrapper: `src/api.js` (single choke point). Always add new backend routes here; never use raw `fetch` elsewhere.
-Persistence stores: `server/attemptsStore.js`, `server/progressStore.js` (read → mutate → write; keep schemaVersion constant; add migrations if version bump).
-Testing: unit & integration in `server/__tests__` and `src/__tests__`. Vitest + supertest. Add new tests close to feature; update CI if adding required services.
+### 3. Frontend Landmarks
+Pages: `src/pages/*` loaded lazily (React.lazy). Prefetch additions go in `components/Navbar.jsx` hover map.
+Layout shell: `components/WideAuraShell.jsx` with `topGap` (prefer adjusting gap over ad‑hoc padding).
+Animations: `[data-fade]` + `components/ui/FadeIn.jsx` (pass `index`; don’t invent custom keyframes).
+API access ONLY through `src/api.js` wrapper (adds auth header, handles errors). Never raw `fetch`.
 
-### Conventions
-Pure ESM (no `require`). Default exports only for pages or one-off visual components; utilities/stores use named exports.
-Validate any `valueKey` (see QUESTION_KEYS / values meta) before accepting answers or persisting progress.
-Questions & keywords: single sources (`src/data/questions.js`, `src/data/keyTheses.js`). Never duplicate arrays inline.
-UI spacing: prefer adjusting `topGap` on `WideAuraShell` instead of ad‑hoc paddings.
-Animations: use `<FadeIn index={i}>` not custom inline styles.
-Keep changes cohesive (one issue / PR). Avoid cross‑cutting style rewrites.
+### 4. Server Landmarks
+Routes registered in `server/index.js`; add new file under `server/routes/` then expose via `src/api.js`.
+Persistence: `attemptsStore.js`, `progressStore.js` (pattern: read → mutate → write). Keep schema stable; add migration if version changes (none currently needed).
+Certificate: `/api/certificate` & `/api/certificate/preview` using `server/certificate.js` + template PDF.
 
-### Typical Workflows
-Install root deps: `npm install`; server deps: `npm --prefix server install`.
-Dev frontend: `npm run dev`; full stack: `npm run dev:all` (kills 4000 first); prod preview: `npm run preview:prod`.
-Bundle analysis: `npm run analyze`.
-Tests: `npm test` (CI runs on push/PR main). Watch: `npm run test:ui`.
-Add server dep: run inside `server/` or via `npm --prefix server install <pkg>`; ensure no client PDF libs.
+### 5. Workflows
+Install root deps: `npm install`; server deps separately: `npm --prefix server install`.
+Dev (client only): `npm run dev`; full stack: `npm run dev:all` (port 4000 freed via kill-port).
+Prod preview: `npm run preview:prod` (build then serve). Bundle report: `npm run analyze`.
+Tests: `npm test` (Vitest) / watch: `npm run test:ui`. Keep new tests near changed code.
+Add server dep: `npm --prefix server install <pkg>` (never add PDF client libs).
 
-### Extending the API (Safe Path)
-1) (Optional) Add store helper (mirror attempts/progress). 2) New route: `server/routes/<feature>.js`. 3) Register in `server/index.js` (after middlewares). 4) Add wrapper in `src/api.js`. 5) Add tests (unit + route). 6) Update README / instructions if user-facing.
+### 6. Conventions & Style
+Pure ESM (no CommonJS). Pages may default-export; utilities/stores use named exports.
+Validate `valueKey` before scoring or persisting. Do not duplicate question arrays inline.
+Use `<FadeIn index={i}>` for reveal sequences—avoid bespoke animation logic.
+Keep PR scope narrow; avoid sweeping formatting or styling passes.
 
-### (Deprecated) News System
-Removed to reduce complexity. To reintroduce: restore `rss-parser` dep, recreate `server/routes/news.js`, and replace placeholder `KeywordNewsStrip.jsx` with dynamic version (see git history prior to removal).
+### 7. Security / Semantics
+JWT lifetime 7d. Email domain restriction via `ALLOWED_DOMAINS` (empty / * = open). CORS allowlist via `ALLOWED_ORIGINS`.
+Never expose filesystem paths; return `{ error: message }` on server errors.
+Progress merging: server must dedupe `completedTaskIds`; client may send partial.
 
-### Security & Reliability
-JWT (7d), bcrypt, domain whitelist: `ALLOWED_DOMAINS`; CORS allowlist: `ALLOWED_ORIGINS` (empty = allow all). Rate limiting: `server/rateLimit.js` (per-IP buckets, dev only). Never expose filesystem paths—return `{ error: msg }`.
-No client PDF generation. Modify certificate only via `server/certificate.js` & template PDF.
-Progress update semantics: omit `lastPath` to keep existing; duplicates in `completedTaskIds` auto-deduped.
+### 8. Extending API (Checklist)
+1) Create `server/routes/<feature>.js` 2) Register in `server/index.js` 3) Add wrapper fn in `src/api.js` 4) Add tests (route + any store logic) 5) Update README if user-facing.
 
-### Pitfalls (Avoid)
-Direct `fetch` (bypass api.js); duplicating data arrays; skipping valueKey validation; mixing CommonJS; forgetting `VITE_API_URL` for prod; editing deprecated news system; adding large layout spacers instead of `topGap`; custom ad-hoc animations when `<FadeIn>` suffices.
+### 9. Pitfalls to Avoid
+Direct `fetch`; unvalidated `valueKey`; introducing client PDF generation; adding deprecated news/keyTheses code; arbitrary padding vs `topGap`; custom animation duplicates; mixing CommonJS; forgetting `VITE_API_URL` in prod.
 
-### Quick References
-Certificate: routes `/api/certificate`, `/api/certificate/preview`; template `server/templates/certificate_template.pdf`.
-Attempts stats: `/api/tests/stats`; meta: `/api/tests/meta`.
-Animation system: `[data-fade]` + `FadeIn.jsx`.
-Layout shell: `WideAuraShell.jsx` (use `topGap`).
-Modal / accessibility: `components/tests/AttemptReview.jsx`.
-Rate limit examples: see `server/rateLimit.js` (authLimiter, attemptsLimiter).
+### 10. Quick References
+Rate limiting examples: `server/rateLimit.js`.
+Result review modal: `components/tests/AttemptReview.jsx`.
+Question rendering: `components/tests/QuestionBlock.jsx`.
+Certificate template: `server/templates/certificate_template.pdf`.
 
-### When Unsure
-Search existing pattern (attempts/progress) before adding new store, route, or test. Mirror naming. Keep surface area minimal & incremental.
+### 11. When Unsure
+Mirror existing attempt/progress patterns. Search first; prefer smallest viable change. Ask (issue/comment) if a pattern seems absent.
 
-Feedback welcome—open an issue / comment if something implicit blocks automation.
+End: Keep diffs focused, keep data single-sourced, keep build/test green.
+
+---
+### Agent Ops Addendum (Deep Patterns)
+Testing pattern: server route additions → add supertest spec in `server/__tests__`, import store, seed minimal state, assert shape `{ error? }` never leaks internal paths.
+Adding a new value/questions: edit `src/data/values.js` (meta) + append array in `src/data/questions.js` (unique `valueKey`). Update any UI listing (Values page) & ensure tests referencing counts adjust. Do not inline arrays in components.
+Scoring: Keep `answers.length === questions.length`; reject mismatched lengths early in route logic.
+Progress semantics: merging must dedupe; never rely on client order—server enforces uniqueness.
+Style/CSS: use Tailwind utilities; if custom class needed, put it in `index.css` under a comment block; run `npm run lint` (stylelint) to validate.
+Env usage: only reference `import.meta.env.VITE_*` on client; never access server-only secrets in frontend code.
+Diff etiquette: patch only touched responsibility; no broad reformat; preserve import ordering unless adding logically grouped imports.
+Safe refactors: prefer pure helper extraction within same file first; if reused 3+ times then new util module.
+Dead code detection: search for component/file name before deletion; if only imported and re-exported—remove the chain fully.
+Performance: Large new feature? Add lazy page + prefetch entry in `Navbar.jsx`. Avoid adding to initial bundle inadvertently.
+Error responses: Always `{ error: string }`; never throw raw error objects to client.
+API wrapper: if new endpoint returns array, ensure wrapper returns JSON directly and tests cover network + error path (mock 500 via supertest).
+JWT handling: frontend stores token (localStorage); when modifying auth flows, keep backward compatibility with existing stored token key unless migration code added.
+Branch naming (suggested): `feat/<slug>` `fix/<slug>` `refactor/<slug>`.
+DO NOT: introduce state managers (Redux/MobX), add PDF libs client-side, reintroduce removed systems without explicit spec.

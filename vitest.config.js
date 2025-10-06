@@ -7,6 +7,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.js'],
     globals: true,
+    globalTeardown: './scripts/cleanup-tmp.mjs',
     coverage: {
       enabled: false,
     }

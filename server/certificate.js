@@ -15,7 +15,7 @@ const CERT_COORDS = {
 
 function setAttachmentHeaders(res, baseName) {
   let ascii = (baseName || 'certificate').toString().normalize('NFKD')
-    .replace(/[^\w\-\s\.]+/g, '_')
+    .replace(/[^\w\-\s.]+/g, '_')
     .replace(/\s+/g, '_')
     .slice(0, 64) || 'certificate'
   if (!ascii.toLowerCase().endsWith('.pdf')) ascii += '.pdf'
@@ -39,7 +39,11 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
     ]
     let fontBytes = null
     for (const p of candidateFontPaths) {
-      try { if (fs.existsSync(p)) { fontBytes = fs.readFileSync(p); break } } catch {}
+      try {
+        if (fs.existsSync(p)) { fontBytes = fs.readFileSync(p); break }
+      } catch (e) {
+        // Ignore font read errors – we fall back to default font embedding.
+      }
     }
     const pages = pdfDoc.getPages()
     const page = pages[0]

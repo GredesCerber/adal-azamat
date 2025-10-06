@@ -13,88 +13,28 @@ export default function Register() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [emailError, setEmailError] = useState('')
-  const [emailSuggestion, setEmailSuggestion] = useState('')
   const navigate = useNavigate()
-
-  const allowedDomains = useMemo(() => ['gmail.com', 'mail.ru'], [])
 
   function normalizeEmail(e) {
     return e.trim().toLowerCase()
   }
-
-  function getSuggestionForDomain(domain) {
-    const candidates = ['gmail.com', 'mail.ru']
-    const typos = ['gmal.com', 'gmai.com', 'gmial.com', 'gmail.con', 'gmail.co', 'gmail.ru', 'gimail.com', 'gnail.com', 'mailru', 'mail.com']
-    // Common corrections
-    if (domain === 'gmail' || domain === 'gmail.ru') return 'gmail.com'
-    if (domain === 'mail' || domain === 'mailru' || domain === 'mail.com') return 'mail.ru'
-    if (typos.includes(domain)) {
-      if (domain.includes('g')) return 'gmail.com'
-      return 'mail.ru'
-    }
-    // Levenshtein distance 1-2 quick check
-    const dist = (a, b) => {
-      const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0))
-      for (let i = 0; i <= a.length; i++) dp[i][0] = i
-      for (let j = 0; j <= b.length; j++) dp[0][j] = j
-      for (let i = 1; i <= a.length; i++) {
-        for (let j = 1; j <= b.length; j++) {
-          const cost = a[i - 1] === b[j - 1] ? 0 : 1
-          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost)
-        }
-      }
-      return dp[a.length][b.length]
-    }
-    let best = null
-    let bestScore = 3
-    for (const c of candidates) {
-      const d = dist(domain, c)
-      if (d < bestScore) { bestScore = d; best = c }
-    }
-    if (best && bestScore <= 2) return best
-    return ''
-  }
-
   function validateEmail(current) {
     const e = normalizeEmail(current)
-    const basic = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
-    if (!basic) {
+    // Relaxed syntax check: non-space local@domain.tld (tld length >=2)
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(e)
+    if (!ok) {
       setEmailError('Введите корректный email')
-      setEmailSuggestion('')
       return false
     }
-    const [, domain] = e.split('@')
-    if (allowedDomains.includes(domain)) {
-      setEmailError('')
-      setEmailSuggestion('')
-      return true
-    }
-    const suggestion = getSuggestionForDomain(domain)
-    if (suggestion) {
-      setEmailError('Проверьте домен email')
-      const [local] = e.split('@')
-      setEmailSuggestion(`${local}@${suggestion}`)
-    } else {
-      setEmailError('Разрешены домены: gmail.com или mail.ru')
-      setEmailSuggestion('')
-    }
-    return false
+    setEmailError('')
+    return true
   }
 
   const onSubmit = async (e) => {
     e.preventDefault()
     setError('')
     const ok = validateEmail(email)
-    if (!ok) {
-      // Автоисправление, если есть явная подсказка
-      if (emailSuggestion) {
-        const resAuto = await register('', emailSuggestion, password, { firstName, lastName, patronymic })
-        if (!resAuto.ok) setError(resAuto.error || 'Error')
-        else navigate('/');
-        return
-      }
-      return
-    }
+    if (!ok) return
     const res = await register('', normalizeEmail(email), password, { firstName, lastName, patronymic })
     if (!res.ok) setError(res.error || 'Error')
     else navigate('/')
@@ -124,16 +64,12 @@ export default function Register() {
             type="email"
             required
             value={email}
-            onChange={(e) => { setEmail(e.target.value); if (emailError || emailSuggestion) { setEmailError(''); setEmailSuggestion('') } }}
+            onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError('') }}
             onBlur={() => validateEmail(email)}
             className={`mt-1 w-full border rounded-md p-2 ${emailError ? 'border-red-500' : ''}`}
+            placeholder="user+tag@sub.domain.example"
           />
           {emailError && <div className="mt-1 text-red-600 text-sm">{emailError}</div>}
-          {emailSuggestion && (
-            <div className="mt-1 text-sm">
-              Возможно вы имели в виду: <button type="button" className="underline text-blue-700" onClick={() => { setEmail(emailSuggestion); setEmailError(''); setEmailSuggestion('') }}>{emailSuggestion}</button>
-            </div>
-          )}
         </div>
         <div>
           <label className="block text-sm font-medium">{t('auth.password')}</label>

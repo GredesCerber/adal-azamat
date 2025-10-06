@@ -2,6 +2,8 @@ import { useI18n } from '../i18n.jsx'
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useProgress } from '../progress.jsx'
 import { useAuth } from '../auth.jsx'
+import WideAuraShell from '../components/WideAuraShell.jsx'
+import { FadeIn } from '../components/ui/FadeIn.jsx'
 
 export default function Activities() {
   const { t } = useI18n()
@@ -189,44 +191,58 @@ export default function Activities() {
   }
 
   return (
-    <section>
-      <h2 className="text-2xl font-semibold">{t('activities.title')}</h2>
-      <div className="mt-2 text-sm text-slate-600">
-        {user ? `Здравствуйте, ${user.fullName}` : 'Вы не вошли в систему'}
-      </div>
-      {progress.completedTaskIds.length > 0 && (
-        <div className="mt-3">
-          <span className="text-sm text-slate-700">{t('progress.completed')}: {progress.completedTaskIds.length}/5</span>
+    <WideAuraShell title={t('activities.title')} topGap="tight" maxInner="max-w-5xl">
+      <FadeIn index={0}>
+        <div className="text-sm text-slate-600 text-center">
+          {user ? `Здравствуйте, ${user.fullName}` : 'Вы не вошли в систему'}
         </div>
+      </FadeIn>
+      {progress.completedTaskIds.length > 0 && (
+        <FadeIn index={1}>
+          <div className="mt-3 text-center">
+            <span className="text-sm text-slate-700">{t('progress.completed')}: {progress.completedTaskIds.length}/5</span>
+          </div>
+        </FadeIn>
       )}
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="mt-10">
         {activeTask ? (
-          <div className="col-span-1 sm:col-span-2 lg:col-span-3 border rounded-lg p-5 shadow-sm bg-white">
+          <FadeIn index={2} className="rounded-[2rem] ring-1 ring-slate-200/60 bg-white shadow-sm p-6 md:p-8">
             {renderTaskContent()}
-            <div className="flex items-center gap-3">
+            <div className="mt-4 flex flex-col md:flex-row md:items-center gap-3">
               {!isTaskCompleted(activeTask) && (
                 <span className="text-slate-600 text-sm">Задание будет отмечено автоматически после правильного выполнения внутри окна выше.</span>
               )}
               {isTaskCompleted(activeTask) && (
-                <span className="text-green-700 text-sm">✓ Выполнено корректно</span>
+                <span className="text-green-700 text-sm font-medium">✓ Выполнено корректно</span>
               )}
             </div>
-          </div>
+          </FadeIn>
         ) : (
-          fakeActivities.map((a) => (
-            <div key={a.id} className="border rounded-lg p-5 shadow-sm bg-white">
-              <h3 className="font-medium text-slate-900">{a.title}</h3>
-              <button
-                className="mt-4 inline-flex items-center justify-center rounded-md bg-red-600 px-4 py-2 text-white text-sm font-medium hover:bg-red-700"
-                onClick={() => setActiveTask(a.id)}
+          <div className="grid gap-10 md:gap-12 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+            {fakeActivities.map((a, idx) => (
+              <FadeIn
+                key={a.id}
+                index={idx}
+                className="group relative flex flex-col rounded-[2rem] bg-white/95 ring-1 ring-slate-200/60 shadow-sm hover:ring-emerald-300 hover:shadow-md transition duration-300 p-6"
               >
-                {t('actions.takeActivity')}
-              </button>
-              {isTaskCompleted(a.id) && <div className="mt-2 text-green-700 text-sm">✓ {t('progress.completed')}</div>}
-            </div>
-          ))
+                <h3 className="font-semibold text-emerald-800 group-hover:text-emerald-700 transition-colors leading-snug text-lg mb-4">
+                  {a.title}
+                </h3>
+                <div className="mt-auto">
+                  <button
+                    className="inline-flex items-center justify-center rounded-lg bg-emerald-600 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition"
+                    onClick={() => setActiveTask(a.id)}
+                  >
+                    {t('actions.takeActivity')}
+                  </button>
+                  {isTaskCompleted(a.id) && <div className="mt-2 text-green-700 text-xs font-medium">✓ {t('progress.completed')}</div>}
+                </div>
+                <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[2rem] bg-gradient-to-br from-emerald-50/40 to-blue-50/30 opacity-0 group-hover:opacity-100 transition duration-300" />
+              </FadeIn>
+            ))}
+          </div>
         )}
       </div>
-    </section>
+    </WideAuraShell>
   )
 }

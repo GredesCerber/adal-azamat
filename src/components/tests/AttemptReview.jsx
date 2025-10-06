@@ -18,7 +18,7 @@ export function AttemptReview({ attempt, questions, onClose, onRepeat }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center px-3 py-8 overflow-y-auto bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-[300] flex items-start justify-center px-3 py-8 overflow-y-auto bg-black/40 backdrop-blur-sm"
       aria-modal="true"
       role="dialog"
       aria-label={`Разбор попытки #${attempt.id}`}

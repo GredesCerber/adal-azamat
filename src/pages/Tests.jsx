@@ -5,6 +5,8 @@ import { valuesMeta as valuesMeta, getQuestions } from '../data/questions.js'
 import { QuestionBlock } from '../components/tests/QuestionBlock.jsx'
 import { AttemptsList } from '../components/tests/AttemptsList.jsx'
 import { AttemptReview } from '../components/tests/AttemptReview.jsx'
+import WideAuraShell from '../components/WideAuraShell.jsx'
+import { FadeIn } from '../components/ui/FadeIn.jsx'
 
 // Refactored Tests page: questions & metadata centralized in src/data/questions.js
 // Large inline arrays removed to keep component lean and maintainable.
@@ -151,8 +153,7 @@ export default function Tests() {
   const answeredCount = answers.filter(a => a != null).length
 
   return (
-    <section className="relative">
-      <h2 className="text-2xl font-semibold mb-4">Тесты по ценностям</h2>
+    <WideAuraShell title="Тесты по ценностям" maxInner="max-w-5xl" topGap="tight">
       {/* Верхняя панель: навигация или прогресс. Прогресс фиксируется немного ниже navbar (navbar имеет z-50, поэтому здесь z-40) */}
       {!testStarted || showResult ? (
         <div className="sticky top-[4rem] z-40 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/70 border-b">
@@ -233,7 +234,7 @@ export default function Tests() {
           <style>{`@keyframes pop{0%{transform:scale(.75);opacity:.4}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}`}</style>
         </div>
       )}
-      <div className="p-4 bg-white rounded shadow">
+      <div className="mt-6 p-6 bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/60">
         {questions.length > 0 && !testStarted && (
           <>
             {!showResult && (
@@ -261,18 +262,18 @@ export default function Tests() {
             }}
           >
             {/* Основной список вопросов (прогресс вынесен в sticky header выше) */}
-            {questions.map((q, idx) => (
-              <QuestionBlock
-                key={idx}
-                idx={idx}
-                question={q}
-                selected={answers[idx]}
-                unanswered={unansweredIndex === idx}
-                forceUnansweredHighlight={forceUnansweredHighlight && answers[idx] == null}
-                onSelect={handleOption}
-                qRef={el => (questionRefs.current[idx] = el)}
-              />
-            ))}
+            <div className="space-y-6">
+              {questions.map((q, idx) => (
+                <FadeIn key={idx} index={idx} as={QuestionBlock}
+                  idx={idx}
+                  question={q}
+                  selected={answers[idx]}
+                  unanswered={unansweredIndex === idx}
+                  forceUnansweredHighlight={forceUnansweredHighlight && answers[idx] == null}
+                  onSelect={handleOption}
+                  qRef={el => (questionRefs.current[idx] = el)} />
+              ))}
+            </div>
             <div className="flex gap-3 mt-6 mb-4 text-xs">
               <button
                 type="button"
@@ -297,38 +298,29 @@ export default function Tests() {
                 Ответьте на все вопросы (не отвечен № {unansweredIndex + 1}).
               </div>
             )}
-            {/* Floating action finish button */}
-            <div className="h-24"></div>{/* spacer for floating button overlap */}
-            <div className="fixed bottom-4 right-4 md:right-8 z-50">
-              <button
-                type="submit"
-                aria-disabled={answers.some(a => a == null) ? 'false' : 'false'}
-                className={`shadow-lg px-6 md:px-8 py-3 rounded-full text-sm md:text-base font-semibold text-white tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-offset-2 transition-colors ${
-                  answers.some(a => a == null)
-                    ? 'bg-yellow-500 hover:bg-yellow-600 focus-visible:ring-yellow-600'
-                    : 'bg-green-600 hover:bg-green-700 focus-visible:ring-green-600'
-                }`}
-                title={answers.some(a => a == null) ? 'Ответьте на все вопросы чтобы завершить' : 'Завершить тест'}
-              >
-                {answers.some(a => a == null) ? 'Заполните и завершите' : 'Завершить тест'}
-              </button>
-            </div>
+            {/* Sticky action bar */}
+            <div className="h-32" />
+            {/* Sticky bar moved outside card (placeholder removed here) */}
           </form>
         )}
         {questions.length > 0 && showResult && !reviewAttempt && (
           <div>
-            <div className="text-xl font-semibold mb-4">Ваш результат: {percent}%</div>
-            <div className="mb-4">Правильных ответов: {correctCount} из {questions.length}</div>
+            <FadeIn index={0}>
+              <div className="text-xl font-semibold mb-4">Ваш результат: {percent}%</div>
+              <div className="mb-4">Правильных ответов: {correctCount} из {questions.length}</div>
+            </FadeIn>
             <div className="mb-6 space-y-3">
               {questions.map((q, idx) => {
                 const userAns = answers[idx]
                 const isCorrect = userAns === q.correct
                 return (
-                  <div key={idx} className={`p-3 rounded border ${isCorrect ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}`}>
-                    <div className="font-medium mb-1">{idx + 1}. {q.q}</div>
-                    <div className="text-sm mb-1">Ваш ответ: {userAns != null ? q.options[userAns] : '—'}</div>
-                    {!isCorrect && <div className="text-sm">Правильный ответ: {q.options[q.correct]}</div>}
-                  </div>
+                  <FadeIn key={idx} index={idx + 1}>
+                    <div className={`p-3 rounded border ${isCorrect ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}`}>
+                      <div className="font-medium mb-1">{idx + 1}. {q.q}</div>
+                      <div className="text-sm mb-1">Ваш ответ: {userAns != null ? q.options[userAns] : '—'}</div>
+                      {!isCorrect && <div className="text-sm">Правильный ответ: {q.options[q.correct]}</div>}
+                    </div>
+                  </FadeIn>
                 )
               })}
             </div>
@@ -350,6 +342,25 @@ export default function Tests() {
           </div>
         )}
       </div>
-    </section>
+      {/* Global bottom sticky bar spanning full inner width (matches top progress bar) */}
+      {testStarted && !showResult && (
+        <div className="sticky bottom-0 z-40 bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/75 border-t">
+          <div className="max-w-5xl mx-auto px-2 md:px-0 py-3 flex items-center justify-center">
+            <button
+              type="button"
+              onClick={handleFinish}
+              className={`px-10 md:px-12 py-3 rounded-full text-sm md:text-base font-semibold text-white tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-offset-2 transition-colors shadow-sm ${
+                answers.some(a => a == null)
+                  ? 'bg-yellow-500 hover:bg-yellow-600 focus-visible:ring-yellow-600'
+                  : 'bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-600'
+              }`}
+              title={answers.some(a => a == null) ? 'Ответьте на все вопросы чтобы завершить' : 'Завершить тест'}
+            >
+              {answers.some(a => a == null) ? 'Заполните и завершите' : 'Завершить тест'}
+            </button>
+          </div>
+        </div>
+      )}
+    </WideAuraShell>
   )
 }

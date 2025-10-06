@@ -117,7 +117,6 @@ app.use((req, res, next) => {
 })
 
 // Central error handler
-// eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
   console.error('[ERROR]', err)
   if (res.headersSent) return

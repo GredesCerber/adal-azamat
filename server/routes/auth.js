@@ -15,12 +15,17 @@ export function registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMi
       let { email, password, fullName, firstName, lastName, patronymic } = req.body || {}
       if (!email || !password) return res.status(400).json({ error: 'Missing fields' })
       email = String(email).trim().toLowerCase()
-      if (email.length < 5 || email.length > 120) return res.status(400).json({ error: 'Invalid email length' })
+      if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Invalid email length' })
       if (password.length < 6 || password.length > 128) return res.status(400).json({ error: 'Password length 6-128 required' })
+      // If ALLOWED_DOMAINS configured, enforce; otherwise allow any syntactically valid email
       const domain = email.split('@')[1]
       if (allowedDomains.length && !allowedDomains.includes(domain)) {
         return res.status(400).json({ error: 'Email domain not allowed' })
       }
+  // Relaxed email pattern: local part (no spaces/@), an @, domain labels separated by dots (at least one dot), final label >=2 chars.
+  // Unicode letters/numbers allowed; we keep it permissive intentionally.
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u
+  if (!emailRegex.test(email)) return res.status(400).json({ error: 'Invalid email format' })
       await db.read()
       if (db.data.users.find(u => u.email === email)) {
         return res.status(400).json({ error: 'Email already registered' })
@@ -43,7 +48,9 @@ export function registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMi
       let { email, password } = req.body || {}
       if (!email || !password) return res.status(400).json({ error: 'Missing fields' })
       email = String(email).trim().toLowerCase()
-      if (email.length < 5 || email.length > 120) return res.status(400).json({ error: 'Invalid email' })
+  if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Invalid email length' })
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u
+  if (!emailRegex.test(email)) return res.status(400).json({ error: 'Invalid email format' })
       await db.read()
       const user = db.data.users.find((u) => u.email === email)
       if (!user) return res.status(404).json({ error: 'User not found' })

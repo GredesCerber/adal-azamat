@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui/Button.jsx'
-import { KeyTheses } from '../components/KeyTheses.jsx'
-import { KeywordNewsStrip } from '../components/KeywordNewsStrip.jsx'
 import { MONTH_VALUES } from '../data/monthValues.js'
 // Диаграмма временно удалена по запросу пользователя (TriadDiagram).
 
@@ -21,7 +19,6 @@ export default function Home() {
       if (idx.current >= fullSubtitle.length) clearInterval(interval)
     }, 18)
     return () => clearInterval(interval)
-    // eslint-disable-next-line
   }, [])
 
   return (
@@ -132,8 +129,7 @@ export default function Home() {
         </div>
       </section>
 
-  {/* Ключевые тезисы (динамический набор + случайные изображения) */}
-  <KeyTheses />
+  {/* Блок ключевых тезисов и новостей удалён для упрощения кода */}
 
       {/* Полноразмерный календарь ценностей */}
       <section className="section-tight pt-0">
@@ -196,8 +192,7 @@ export default function Home() {
         </div>
       </section>
 
-  {/* Новости, связанные с ключевыми словами */}
-  <KeywordNewsStrip />
+  {/* Секция новостей удалена */}
     </main>
     </>
   )
