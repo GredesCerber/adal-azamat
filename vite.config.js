@@ -65,5 +65,14 @@ export default defineConfig(({ mode }) => {
     preview: {
       open: false,
     },
+    resolve: {
+      alias: {
+        '@shared': '/src/shared',
+        // Legacy direct components (will later reduce usage)
+        '@components': '/src/components',
+        '@ui': '/src/shared/ui',
+        '@features': '/src/features',
+      }
+    },
   }
 })

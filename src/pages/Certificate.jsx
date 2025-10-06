@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useAuth } from '../auth.jsx'
 import { useProgress } from '../progress.jsx'
 import { useI18n } from '../i18n.jsx'
@@ -11,6 +11,8 @@ export default function Certificate() {
   const { t } = useI18n()
   const { user } = useAuth()
   const { progress } = useProgress()
+  const [status, setStatus] = useState(null) // { type: 'error'|'info'|'success', message }
+  const [loading, setLoading] = useState(false)
 
   const completedCount = progress.completedTaskIds.length
   const tasksProgress = completedCount / TOTAL_TASKS
@@ -39,6 +41,8 @@ export default function Certificate() {
 
   const generate = async () => {
     if (!user) return
+    setStatus(null)
+    setLoading(true)
     // Всегда пробуем серверный сертификат (через /api прокси или VITE_API_URL)
     try {
       const res = await api.getCertificate()
@@ -49,21 +53,25 @@ export default function Certificate() {
       a.download = filename
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 2000)
+      setStatus({ type: 'success', message: 'Сертификат успешно скачан.' })
       return
     } catch (e) {
       // Если сервер ответил ошибкой (например, задания не выполнены) — не обходим её
       if (e && e.status) {
         const msg = e.data?.error || 'Не удалось сгенерировать сертификат на сервере.'
-        alert(msg)
+        setStatus({ type: 'error', message: msg })
         return
       }
       // Если сеть недоступна — упадём в клиентский fallback ниже
     }
-  alert('Сервер недоступен и локальный fallback отключён. Повторите позже.')
+    setStatus({ type: 'error', message: 'Сервер недоступен. Повторите позже.' })
+    setLoading(false)
   }
 
   const preview = async () => {
     if (!user) return
+    setStatus(null)
+    setLoading(true)
     try {
       const res = await api.getCertificatePreview()
       const blob = await res.blob()
@@ -73,10 +81,12 @@ export default function Certificate() {
       a.download = filename.replace(/^certificate_/, 'certificate_preview_')
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 2000)
+      setStatus({ type: 'success', message: 'Предварительный сертификат скачан.' })
     } catch (e) {
       const msg = e?.data?.error || 'Не удалось получить предварительный сертификат.'
-      alert(msg)
+      setStatus({ type: 'error', message: msg })
     }
+    setLoading(false)
   }
 
 
@@ -103,6 +113,11 @@ export default function Certificate() {
               </div>
             </div>
           </div>
+          {status && (
+            <div className={`p-3 rounded text-sm border ${status.type === 'error' ? 'bg-red-50 text-red-800 border-red-200' : status.type === 'success' ? 'bg-green-50 text-green-800 border-green-200' : 'bg-slate-50 text-slate-700 border-slate-200'}`}>
+              {status.message}
+            </div>
+          )}
           {!allDone && (
             <div className="space-y-3">
               <div className="p-3 rounded bg-yellow-50 text-yellow-900 border border-yellow-200">
@@ -114,14 +129,14 @@ export default function Certificate() {
                   <span className="block text-xs mt-1">Не пройдены тесты: {missingTests.map(m => m.label).join(', ') || '—'}</span>
                 )}
               </div>
-              <button onClick={preview} className="inline-flex items-center justify-center rounded-md bg-slate-600 px-4 py-2 text-white text-sm font-medium hover:bg-slate-700">
-                {t('certificate.preview')}
+              <button disabled={loading} onClick={preview} className={`inline-flex items-center justify-center rounded-md px-4 py-2 text-white text-sm font-medium ${loading ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-600 hover:bg-slate-700'}`}>
+                {loading ? 'Загрузка...' : t('certificate.preview')}
               </button>
             </div>
           )}
           {allDone && (
-            <button onClick={generate} className="inline-flex items-center justify-center rounded-md bg-green-600 px-4 py-2 text-white text-sm font-medium hover:bg-green-700">
-              {t('certificate.download')}
+            <button disabled={loading} onClick={generate} className={`inline-flex items-center justify-center rounded-md px-4 py-2 text-white text-sm font-medium ${loading ? 'bg-green-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`}>
+              {loading ? 'Загрузка...' : t('certificate.download')}
             </button>
           )}
         </div>

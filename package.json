@@ -7,7 +7,7 @@
     "dev": "vite",
     "client:dev": "vite",
   "server:install": "npm --prefix server install",
-  "dev:all": "npx kill-port 4000 && npm run server:install --silent && concurrently -n server,client -c blue,green \"npm --prefix server run dev\" \"vite\"",
+  "dev:all": "npx kill-port 4000 5173 && npm run server:install --silent && concurrently -n server,client -c blue,green \"npm --prefix server run dev\" \"vite\"",
   "dev:full": "npm run dev:all",
   "build": "vite build",
     "preview": "vite preview",

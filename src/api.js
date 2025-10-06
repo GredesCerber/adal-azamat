@@ -1,5 +1,9 @@
 // Small API client that uses VITE_API_URL or dev proxy (/api)
-const base = import.meta.env.VITE_API_URL?.replace(/\/$/, '') || ''
+// In Vitest (node) environment relative fetch("/api") throws (Invalid URL) because no base.
+// Provide a fallback base (http://localhost:4000) if running under test and VITE_API_URL absent.
+const isTest = typeof process !== 'undefined' && process.env?.VITEST_WORKER_ID != null
+const derivedBase = import.meta.env.VITE_API_URL?.replace(/\/$/, '') || ''
+const base = derivedBase || (isTest ? 'http://localhost:4000' : '')
 
 function getToken() {
   try {
@@ -20,7 +24,8 @@ async function request(path, options = {}) {
   }
   const token = getToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
-  const res = await fetch(base + path, { ...options, headers })
+  const url = base ? base + path : path
+  const res = await fetch(url, { ...options, headers })
   // Global 401 handling: clear session + broadcast event so app can redirect (listener optional)
   if (res.status === 401) {
     try { localStorage.removeItem('adalazamat.session') } catch {}
