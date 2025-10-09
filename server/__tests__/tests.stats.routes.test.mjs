@@ -16,7 +16,7 @@ import { QUESTION_KEYS } from '../questions.js'
 
 // Minimal rateLimit bypass: tests rely on direct logic, not on limiter side-effects.
 
-function buildApp() {
+async function buildApp() {
   const app = express()
   app.use(express.json())
   const secret = 'stats-secret'
@@ -26,23 +26,25 @@ function buildApp() {
   const dbFile = path.join(tmpDir, 'db.json')
   const adapter = new JSONFile(dbFile)
   const db = new Low(adapter, { users: [], progress: {} })
-  return new Promise(async (resolve) => {
-    db.data = { users: [], progress: {} }
-    await db.write()
-    await initAttemptsStore(tmpDir)
-    await initProgressStore(tmpDir)
-    function authMiddleware(req, res, next) {
-      const h = req.headers.authorization || ''
-      const m = h.match(/^Bearer (.+)$/)
-      if (!m) return res.status(401).json({ error: 'Unauthorized' })
-      try { req.user = jwt.verify(m[1], secret) } catch { return res.status(401).json({ error: 'Unauthorized' }) }
-      next()
-    }
-    registerAuthRoutes(app, { db, JWT_SECRET: secret, allowedDomains: [], authMiddleware })
-    registerProgressRoutes(app, { authMiddleware, getProgress: async (email) => ({ completedTaskIds: [], lastPath: '/' }), updateProgress })
-    registerAttemptsRoutes(app, { authMiddleware })
-    resolve({ app, secret, db, tmpDir })
-  })
+
+  db.data = { users: [], progress: {} }
+  await db.write()
+  await initAttemptsStore(tmpDir)
+  await initProgressStore(tmpDir)
+
+  function authMiddleware(req, res, next) {
+    const h = req.headers.authorization || ''
+    const m = h.match(/^Bearer (.+)$/)
+    if (!m) return res.status(401).json({ error: 'Unauthorized' })
+    try { req.user = jwt.verify(m[1], secret) } catch { return res.status(401).json({ error: 'Unauthorized' }) }
+    next()
+  }
+
+  registerAuthRoutes(app, { db, JWT_SECRET: secret, allowedDomains: [], authMiddleware })
+  registerProgressRoutes(app, { authMiddleware, getProgress: async (_email) => ({ completedTaskIds: [], lastPath: '/' }), updateProgress })
+  registerAttemptsRoutes(app, { authMiddleware })
+
+  return { app, secret, db, tmpDir }
 }
 
 describe('GET /api/tests/stats', () => {

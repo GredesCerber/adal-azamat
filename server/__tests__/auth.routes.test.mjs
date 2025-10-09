@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import { nanoid } from 'nanoid'
 import { registerAuthRoutes } from '../routes/auth.js'
 
-function buildApp(allowedDomains=[]) {
+async function buildApp(allowedDomains=[]) {
   const app = express()
   app.use(express.json())
   const secret = 'test-secret'
@@ -18,20 +18,18 @@ function buildApp(allowedDomains=[]) {
   const dbFile = path.join(tmp, 'db.json')
   const adapter = new JSONFile(dbFile)
   const db = new Low(adapter, { users: [], progress: {} })
-  return new Promise(async (resolve) => {
-    // Force clean state regardless of existing file
-    db.data = { users: [], progress: {} }
-    await db.write()
-    function authMiddleware(req, res, next) {
-      const h = req.headers.authorization || ''
-      const m = h.match(/^Bearer (.+)$/)
-      if (!m) return res.status(401).json({ error: 'Unauthorized' })
-      try { req.user = jwt.verify(m[1], secret) } catch { return res.status(401).json({ error: 'Unauthorized' }) }
-      next()
-    }
-    registerAuthRoutes(app, { db, JWT_SECRET: secret, allowedDomains, authMiddleware })
-    resolve({ app, secret, db })
-  })
+  // Force clean state regardless of existing file
+  db.data = { users: [], progress: {} }
+  await db.write()
+  function authMiddleware(req, res, next) {
+    const h = req.headers.authorization || ''
+    const m = h.match(/^Bearer (.+)$/)
+    if (!m) return res.status(401).json({ error: 'Unauthorized' })
+    try { req.user = jwt.verify(m[1], secret) } catch { return res.status(401).json({ error: 'Unauthorized' }) }
+    next()
+  }
+  registerAuthRoutes(app, { db, JWT_SECRET: secret, allowedDomains, authMiddleware })
+  return { app, secret, db }
 }
 
 describe('Auth routes email flexibility', () => {

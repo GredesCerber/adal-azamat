@@ -42,7 +42,7 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
     for (const p of candidateFontPaths) {
       try {
         if (fs.existsSync(p)) { fontBytes = fs.readFileSync(p); break }
-      } catch (e) {
+      } catch {
         // Ignore font read errors – we fall back to default font embedding.
       }
     }
@@ -83,7 +83,13 @@ async function generateFallbackPdf({ fullName, email, statusLine }) {
   ]
   let font = null
   for (const p of candidateFontPaths) {
-    try { if (fs.existsSync(p)) { const bytes = fs.readFileSync(p); font = await doc.embedFont(bytes, { subset: true }); break } } catch { /* ignore */ }
+    try {
+      if (fs.existsSync(p)) {
+        const bytes = fs.readFileSync(p); font = await doc.embedFont(bytes, { subset: true }); break
+      }
+    } catch {
+      /* ignore */
+    }
   }
   // Fallback sanitizer: replace non-ASCII if no font embedded
   const sanitize = (txt) => {
@@ -91,7 +97,11 @@ async function generateFallbackPdf({ fullName, email, statusLine }) {
     return (txt || '').replace(/[^\x20-\x7E]/g, '?')
   }
   function safeDraw(text, x, y, size) {
-    try { page.drawText(sanitize(text), { x, y, size, font: font || undefined }) } catch (e) { /* ignore draw errors */ }
+    try {
+      page.drawText(sanitize(text), { x, y, size, font: font || undefined })
+    } catch {
+      /* ignore draw errors */
+    }
   }
   safeDraw('AdalAzamat Certificate', 50, 780, 20)
   safeDraw(fullName || email, 50, 740, 18)

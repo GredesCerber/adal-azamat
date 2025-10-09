@@ -4,7 +4,6 @@ import express from 'express'
 import jwt from 'jsonwebtoken'
 import { registerAttemptsRoutes } from '../routes/attempts.js'
 import { initAttemptsStore } from '../attemptsStore.js'
-import { attemptsLimiter } from '../rateLimit.js'
 import { QUESTION_KEYS } from '../questions.js'
 
 // Build a minimal app containing only what we need

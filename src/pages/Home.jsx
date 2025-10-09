@@ -1,14 +1,42 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@shared/ui/Button.jsx'
+import QRCode from 'react-qr-code'
 import { MONTH_VALUES } from '../data/monthValues.js'
 // Диаграмма временно удалена по запросу пользователя (TriadDiagram).
+
+const NGROK_CACHE_KEY = 'adalazamat:ngrok-meta'
+const NGROK_CACHE_TTL = 30_000
+
+function readTunnelCache() {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = sessionStorage.getItem(NGROK_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed?.url) return null
+    if (Date.now() - (parsed.ts || 0) > NGROK_CACHE_TTL) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeTunnelCache(url) {
+  if (typeof window === 'undefined') return
+  try {
+    const payload = { url, ts: Date.now() }
+    sessionStorage.setItem(NGROK_CACHE_KEY, JSON.stringify(payload))
+  } catch {}
+}
 
 export default function Home() {
   // Эффект "печатающегося" подзаголовка
   const fullSubtitle = 'Программа, объединяющая ценности, проекты и педагогические практики для гармоничного развития студентов.'
   const [subtitle, setSubtitle] = useState('')
   const idx = useRef(0)
+  const [tunnelUrl, setTunnelUrl] = useState(() => readTunnelCache()?.url || null)
+  const lastFetchRef = useRef(0)
 
   useEffect(() => {
     setSubtitle('')
@@ -19,6 +47,57 @@ export default function Home() {
       if (idx.current >= fullSubtitle.length) clearInterval(interval)
     }, 18)
     return () => clearInterval(interval)
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+
+    let stopped = false
+
+    const loadTunnel = async (force = false) => {
+      if (stopped) return
+      const now = Date.now()
+      if (!force) {
+        const cached = readTunnelCache()
+        if (cached) {
+          setTunnelUrl((prev) => prev || cached.url || null)
+          if (now - (cached.ts || 0) < NGROK_CACHE_TTL) return
+        }
+        if (now - lastFetchRef.current < NGROK_CACHE_TTL) return
+      }
+
+      lastFetchRef.current = now
+      try {
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 4000)
+        const res = await fetch('/_ngrok.json', { cache: 'no-store', signal: controller.signal })
+        clearTimeout(timeout)
+        if (!res.ok) throw new Error('no tunnel')
+        const data = await res.json()
+        writeTunnelCache(data.url || null)
+        if (!stopped) setTunnelUrl(data.url || null)
+      } catch {
+        if (!stopped) setTunnelUrl(null)
+      }
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadTunnel(true)
+      }
+    }
+
+    const cached = readTunnelCache()
+    if (cached) setTunnelUrl(cached.url || null)
+    loadTunnel(true)
+    const timer = setInterval(() => loadTunnel(false), 30_000)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      stopped = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
   }, [])
 
   return (
@@ -193,6 +272,24 @@ export default function Home() {
       </section>
 
   {/* Секция новостей удалена */}
+      {tunnelUrl && (
+        <section className="section-tight pt-0 pb-12">
+          <div className="content-width card card-pad bg-white border border-emerald-200 shadow-sm flex flex-col md:flex-row md:items-center gap-6">
+            <div className="md:flex-1 space-y-2">
+              <h2 className="h3 text-emerald-700 mb-2">Живой туннель (ngrok)</h2>
+              <p className="text-sm text-slate-600 max-w-xl">
+                Запущено через <code>npm run presentation</code>. Сканируйте QR-код, чтобы открыть текущую dev-версию сайта на мобильном устройстве.
+              </p>
+              <a className="text-sm font-medium text-emerald-600 underline break-all" href={tunnelUrl} target="_blank" rel="noreferrer">
+                {tunnelUrl}
+              </a>
+            </div>
+            <div className="p-4 bg-emerald-50 rounded-2xl shadow-inner self-start">
+              <QRCode value={tunnelUrl} size={128} bgColor="#ECFDF5" fgColor="#064E3B" title="Сканируйте для открытия туннеля" />
+            </div>
+          </div>
+        </section>
+      )}
     </main>
     </>
   )

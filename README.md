@@ -24,6 +24,8 @@
  - `npm run analyze` — сборка с отчётом по бандлу (откроет stats в браузере)
  - `npm test` — прогон юнит‑тестов (Vitest, без watch)
  - `npm run test:ui` — интерактивный режим (watch)
+ - `npm run presentation` — единая команда для презентации: освобождает порты 4000/5173, ставит зависимости сервера, запускает API + клиент (`--host`) и создаёт ngrok-туннель (в терминале будет URL и QR).
+ - `npm run tunnel` — алиас на `npm run presentation` (оставлен для совместимости)
  
 Бэкенд (опционально):
 - `npm run server:dev` — запустить локальный API (порт 4000)
@@ -47,6 +49,13 @@
 2. Разработка: `npm run dev`
 3. Быстрый dev c API: `npm run dev:all`
 4. Прод-предпросмотр: `npm run preview:prod`
+5. Презентация (клиент + API + ngrok): `npm run presentation`
+
+### Оптимизация ngrok трафика
+- Начальная загрузка `_ngrok.json` кешируется в `sessionStorage`, а повторные запросы ограничены (не чаще одного раза в ~30 секунд и только при активной вкладке).
+- Vite dev-сервер отдаёт статику с заголовком `Cache-Control: public, max-age=600`, что уменьшает повторные обращения к туннелю.
+- Сервер Express использует `compression` и долговременное кэширование статичных ассетов (js/css/fonts/images) для минимизации нагрузки на канал.
+- Для тяжёлых изображений или дополнительных роликов используйте CDN/облачное хранилище, чтобы трафик не шёл через ngrok (например, Cloudflare R2, GitHub Releases, S3 + CloudFront).
 
 ### Анализ бандла (Windows PowerShell)
 - `npm run analyze`
@@ -159,6 +168,7 @@ API (основные):
 | ALLOWED_DOMAINS | Разрешённые домены email | gmail.com,mail.ru |
 | ALLOWED_ORIGINS | CORS | http://localhost:5173 |
 | VITE_API_URL | URL API в проде (если фронт отдельно) | https://api.example.com |
+| NGROK_AUTHTOKEN | Токен для `npm run presentation`/`npm run tunnel` | токен из https://dashboard.ngrok.com |
 
 Если `VITE_API_URL` не задана — в dev используется прокси `/api` → `localhost:4000`.
 

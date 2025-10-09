@@ -31,13 +31,6 @@ const parser = new Parser({ headers: { 'User-Agent': 'AdalAzamatEduBot/1.0 (+htt
 // Хранение статуса последней попытки по каждому фиду
 const lastFeedStatus = {} // key -> { ts, ok, httpStatus, items, error }
 
-function withTimeout(promise, ms) {
-  return new Promise((resolve) => {
-    const to = setTimeout(() => resolve({ timeout: true }), ms)
-    promise.then(v => { clearTimeout(to); resolve(v) }).catch(err => { clearTimeout(to); resolve({ error: err }) })
-  })
-}
-
 async function fetchFeed(feed) {
   const started = Date.now()
   const statusRec = { ts: started, ok: false, httpStatus: null, items: 0, error: null }
@@ -156,7 +149,7 @@ async function getAggregated() {
   return cache[cacheKey]
 }
 
-export function registerNewsRoutes(app, { authOptional = true } = {}) {
+export function registerNewsRoutes(app, { authOptional: _authOptional = true } = {}) {
   const router = Router()
 
   // Public GET /api/news
