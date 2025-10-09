@@ -1,9 +1,9 @@
-import { useI18n } from '../i18n.jsx'
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useI18n } from '../i18n.jsx'
 import { useProgress } from '../progress.jsx'
 import { useAuth } from '../auth.jsx'
-import WideAuraShell from '../components/WideAuraShell.jsx'
-import { FadeIn } from '../components/ui/FadeIn.jsx'
+import WideAuraShell from '@shared/layout/WideAuraShell.jsx'
+import { FadeIn } from '@shared/ui/FadeIn.jsx'
 
 export default function Activities() {
   const { t } = useI18n()

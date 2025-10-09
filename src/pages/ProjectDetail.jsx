@@ -1,6 +1,6 @@
 import { useParams, Link } from 'react-router-dom'
 import { projects } from './ProjectsData'
-import WideAuraShell from '../components/WideAuraShell.jsx'
+import WideAuraShell from '@shared/layout/WideAuraShell.jsx'
 
 export default function ProjectDetail() {
   const { slug } = useParams()

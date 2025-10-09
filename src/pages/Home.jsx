@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '../components/ui/Button.jsx'
+import { Button } from '@shared/ui/Button.jsx'
 import { MONTH_VALUES } from '../data/monthValues.js'
 // Диаграмма временно удалена по запросу пользователя (TriadDiagram).
 

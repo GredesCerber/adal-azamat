@@ -1,16 +1,17 @@
-import React, { useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
 export function AttemptReview({ attempt, questions, onClose, onRepeat }) {
   const closeBtnRef = useRef(null)
   useEffect(() => {
     if (attempt) {
-      // Фокус на кнопку закрытия
-      setTimeout(() => { try { closeBtnRef.current?.focus() } catch {} }, 0)
-      const keyHandler = (e) => {
-        if (e.key === 'Escape') { onClose?.() }
-      }
+      // Focus close button for accessibility
+      const timer = setTimeout(() => { try { closeBtnRef.current?.focus() } catch {} }, 0)
+      const keyHandler = (e) => { if (e.key === 'Escape') onClose?.() }
       window.addEventListener('keydown', keyHandler)
-      return () => window.removeEventListener('keydown', keyHandler)
+      return () => {
+        clearTimeout(timer)
+        window.removeEventListener('keydown', keyHandler)
+      }
     }
   }, [attempt, onClose])
 
@@ -23,18 +24,16 @@ export function AttemptReview({ attempt, questions, onClose, onRepeat }) {
       role="dialog"
       aria-label={`Разбор попытки #${attempt.id}`}
       onMouseDown={(e) => {
-        // клик по фону закрывает
         if (e.target === e.currentTarget) onClose?.()
       }}
     >
       <div className="relative w-full max-w-3xl bg-white rounded-xl shadow-xl border border-slate-200 animate-[modalIn_.35s_cubic-bezier(.4,0,.2,1)]">
-        {/* Close button */}
         <button
           ref={closeBtnRef}
-            type="button"
-            aria-label="Закрыть"
-            className="absolute top-2 right-2 p-2 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            onClick={onClose}
+          type="button"
+          aria-label="Закрыть"
+          className="absolute top-2 right-2 p-2 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          onClick={onClose}
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 0 1 1.414 0L10 8.586l4.293-4.293a1 1 0 1 1 1.414 1.414L11.414 10l4.293 4.293a1 1 0 0 1-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L8.586 10 4.293 5.707a1 1 0 0 1 0-1.414Z" clipRule="evenodd" /></svg>
         </button>
@@ -59,7 +58,7 @@ export function AttemptReview({ attempt, questions, onClose, onRepeat }) {
                 onClick={() => onRepeat(attempt)}
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-400/40 transition text-sm font-medium"
               >
-                <span className="w-2 h-2 rounded-full bg-white"></span>
+                <span className="w-2 h-2 rounded-full bg-white" />
                 Повторить тест
               </button>
             )}
@@ -67,7 +66,7 @@ export function AttemptReview({ attempt, questions, onClose, onRepeat }) {
               onClick={onClose}
               className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-slate-200 text-slate-800 hover:bg-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-400/40 transition text-sm font-medium"
             >
-              <span className="w-2 h-2 rounded-full bg-slate-500"></span>
+              <span className="w-2 h-2 rounded-full bg-slate-500" />
               Закрыть
             </button>
           </div>
@@ -77,3 +76,5 @@ export function AttemptReview({ attempt, questions, onClose, onRepeat }) {
     </div>
   )
 }
+
+export default AttemptReview

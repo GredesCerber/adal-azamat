@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import WideAuraShell from '../components/WideAuraShell.jsx'
+import WideAuraShell from '@shared/layout/WideAuraShell.jsx'
 
 describe('WideAuraShell', () => {
   it('renders children content', () => {

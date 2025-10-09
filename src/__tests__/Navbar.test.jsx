@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { render, screen } from '@testing-library/react'
-import Navbar from '../components/Navbar.jsx'
+import Navbar from '@shared/layout/Navbar.jsx'
 
 function renderNav(initialPath = '/') {
   return render(

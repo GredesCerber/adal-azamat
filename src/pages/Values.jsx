@@ -1,11 +1,9 @@
-import { useI18n } from '../i18n.jsx'
-import { Link } from 'react-router-dom'
-import { VALUES } from '../data/values.js'
 import { useEffect } from 'react'
-// Using relative import for WideAuraShell because alias resolution for layout stub was failing in Vitest environment
-import WideAuraShell from '../components/WideAuraShell.jsx'
-import { FadeIn } from '../components/ui/FadeIn.jsx'
-import { Sparkline } from '../components/ui/Sparkline.jsx'
+import { Link } from 'react-router-dom'
+import { useI18n } from '../i18n.jsx'
+import { VALUES } from '../data/values.js'
+import WideAuraShell from '@shared/layout/WideAuraShell.jsx'
+import { FadeIn } from '@shared/ui/FadeIn.jsx'
 
 export default function Values() {
   const { t, lang } = useI18n()
@@ -18,7 +16,7 @@ export default function Values() {
   }
   // Static informational page – no test/attempt stats here.
   return (
-  <WideAuraShell title={tr('values.title', 'Ценности')} maxInner="max-w-5xl" topGap="tight">
+    <WideAuraShell title={tr('values.title', 'Ценности')} maxInner="max-w-5xl" topGap="tight">
       <p className="text-sm md:text-base text-slate-600 mb-10 leading-relaxed max-w-3xl mx-auto">
         {tr('values.intro', 'На этой странице представлены ключевые ценности с кратким описанием. Выберите любую, чтобы открыть подробности, примеры и расширенное объяснение.')}
       </p>

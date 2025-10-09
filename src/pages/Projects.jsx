@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom'
 import { projects } from './ProjectsData'
 import './Projects.css'
-import { FadeIn } from '../components/ui/FadeIn.jsx'
+import { FadeIn } from '@shared/ui/FadeIn.jsx'
 
 // Новый стиль страницы проектов унифицирован с Values / ValueDetail
 // Убраны старые контейнерные классы в пользу Tailwind утилит и общей геометрии.
-import WideAuraShell from '../components/WideAuraShell.jsx'
+import WideAuraShell from '@shared/layout/WideAuraShell.jsx'
 
 // Фильтры удалены — просто список проектов.
 

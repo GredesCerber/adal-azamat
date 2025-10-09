@@ -23,6 +23,24 @@ async function sha256(text) {
 
 const AuthContext = createContext({ user: null, registering: false, loggingIn: false, register: async () => {}, login: async () => {}, logout: () => {} })
 
+function mergeAnonymousProgress(email) {
+  if (!email) return
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY)
+    if (!raw) return
+    const all = JSON.parse(raw) || {}
+    const anon = all.anonymous || { completedTaskIds: [], lastPath: '/', passedTestKeys: [] }
+    const userP = all[email] || { completedTaskIds: [], lastPath: '/', passedTestKeys: [] }
+    const mergedIds = Array.from(new Set([...(userP.completedTaskIds || []), ...(anon.completedTaskIds || [])]))
+    const mergedTests = Array.from(new Set([...(userP.passedTestKeys || []), ...(anon.passedTestKeys || [])]))
+    const lastPath = userP.lastPath && userP.lastPath !== '/' ? userP.lastPath : (anon.lastPath || '/')
+    all[email] = { completedTaskIds: mergedIds, lastPath, passedTestKeys: mergedTests }
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(all))
+  } catch (error) {
+    console.debug('[auth] merge anonymous progress failed', error)
+  }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [registering, setRegistering] = useState(false)
@@ -45,6 +63,7 @@ export function AuthProvider({ children }) {
         const { token, user: serverUser } = await api.register(payload)
         saveSession(serverUser.email, token)
         setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
+        mergeAnonymousProgress(serverUser.email)
         return { ok: true }
       } catch {}
       email = email.trim().toLowerCase()
@@ -57,10 +76,7 @@ export function AuthProvider({ children }) {
       users[email] = { email, fullName, firstName: firstName||'', lastName: lastName||'', patronymic: patronymic||'', salt, hash }
       saveUsers(users); saveSession(email, null)
       setUser({ email, fullName, firstName: firstName||'', lastName: lastName||'', patronymic: patronymic||'' })
-      try {
-        const raw = localStorage.getItem(PROGRESS_KEY)
-        if (raw) { const all = JSON.parse(raw); const anon = all['anonymous'] || { completedTaskIds: [], lastPath: '/' }; const userP = all[email] || { completedTaskIds: [], lastPath: '/' }; const mergedIds = Array.from(new Set([...(userP.completedTaskIds||[]), ...(anon.completedTaskIds||[])])); const lastPath = userP.lastPath && userP.lastPath !== '/' ? userP.lastPath : (anon.lastPath||'/'); all[email] = { completedTaskIds: mergedIds, lastPath }; localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)) }
-      } catch {}
+      mergeAnonymousProgress(email)
       return { ok: true }
     } catch (e) { return { ok: false, error: e.message || String(e) } } finally { setRegistering(false) }
   }, [])
@@ -72,16 +88,14 @@ export function AuthProvider({ children }) {
         const { token, user: serverUser } = await api.login({ email: email.trim().toLowerCase(), password })
         saveSession(serverUser.email, token)
         setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
+        mergeAnonymousProgress(serverUser.email)
         return { ok: true }
       } catch {}
       email = email.trim().toLowerCase(); const users = loadUsers(); const u = users[email]; if (!u) throw new Error('User not found')
       const hash = await sha256(password + ':' + u.salt); if (hash !== u.hash) throw new Error('Invalid password')
       saveSession(email, null)
       setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic })
-      try {
-        const raw = localStorage.getItem(PROGRESS_KEY)
-        if (raw) { const all = JSON.parse(raw); const anon = all['anonymous'] || { completedTaskIds: [], lastPath: '/' }; const userP = all[email] || { completedTaskIds: [], lastPath: '/' }; const mergedIds = Array.from(new Set([...(userP.completedTaskIds||[]), ...(anon.completedTaskIds||[])])); const lastPath = userP.lastPath && userP.lastPath !== '/' ? userP.lastPath : (anon.lastPath||'/'); all[email] = { completedTaskIds: mergedIds, lastPath }; localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)) }
-      } catch {}
+      mergeAnonymousProgress(email)
       return { ok: true }
     } catch (e) { return { ok: false, error: e.message || String(e) } } finally { setLoggingIn(false) }
   }, [])
