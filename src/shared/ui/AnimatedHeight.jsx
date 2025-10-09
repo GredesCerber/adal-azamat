@@ -13,8 +13,9 @@ export function AnimatedHeight({ children, duration = 320, easing = 'cubic-bezie
     const inner = innerRef.current
     if (!outer || !inner) return
 
-    outer.style.overflow = 'hidden'
-    outer.style.transition = `height ${duration}ms ${easing}`
+  outer.dataset.animating = '0'
+  outer.style.overflow = 'visible'
+  outer.style.transition = `height ${duration}ms ${easing}`
 
     const applyHeight = (h) => {
       if (outer.dataset.animating === '1') {
@@ -33,6 +34,7 @@ export function AnimatedHeight({ children, duration = 320, easing = 'cubic-bezie
         if (!forceAnimate && prevHeightRef.current === 0) {
           // initial mount; set without transition jump
           outer.style.transition = 'none'
+          outer.style.overflow = 'visible'
           applyHeight(h)
           // re-enable transition after a tick
           requestAnimationFrame(() => {
@@ -40,9 +42,11 @@ export function AnimatedHeight({ children, duration = 320, easing = 'cubic-bezie
           })
         } else if (h !== prevHeightRef.current) {
           outer.dataset.animating = '1'
+          outer.style.overflow = 'hidden'
           applyHeight(h)
           const timeout = setTimeout(() => {
             outer.dataset.animating = '0'
+            outer.style.overflow = 'visible'
             clearTimeout(timeout)
           }, duration + 40)
         }
