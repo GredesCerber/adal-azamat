@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useAuth } from '../auth.jsx'
-import { useProgress } from '../progress.jsx'
+import { useAuth } from '@shared/context/auth/AuthProvider.jsx'
+import { useProgress } from '@shared/context/progress/ProgressProvider.jsx'
 import { useI18n } from '../i18n.jsx'
 import { api } from '../api.js'
 import { valuesMeta } from '../data/questions.js'

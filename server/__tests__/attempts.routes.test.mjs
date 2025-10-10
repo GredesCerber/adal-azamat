@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import request from 'supertest'
 import express from 'express'
 import jwt from 'jsonwebtoken'
 import { registerAttemptsRoutes } from '../routes/attempts.js'
 import { initAttemptsStore } from '../attemptsStore.js'
 import { QUESTION_KEYS } from '../questions.js'
+import { useTestDatabase, resetData, disconnectTestDatabase } from './prismaTestUtils.mjs'
 
 // Build a minimal app containing only what we need
 function buildApp() {
@@ -35,12 +36,22 @@ const valueKey = Object.keys(QUESTION_KEYS)[0]
 const totalQuestions = QUESTION_KEYS[valueKey].length
 
 describe('Attempts routes', () => {
-  let serverApp, secret
+  let serverApp, secret, prisma
   beforeAll(async () => {
-    await initAttemptsStore(process.cwd()) // uses project dataDir - acceptable for test isolation simplicity
+    prisma = await useTestDatabase('attempts-routes')
+    await initAttemptsStore()
     const built = buildApp()
     serverApp = built.app
     secret = built.secret
+  })
+
+  afterAll(async () => {
+    await disconnectTestDatabase()
+  })
+
+  beforeEach(async () => {
+    await resetData(prisma)
+    await prisma.user.create({ data: { id: 'u1', email: 'user@example.com', hash: 'hash' } })
   })
 
   it('rejects unauthorized access', async () => {

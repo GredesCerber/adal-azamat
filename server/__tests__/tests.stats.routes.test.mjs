@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
@@ -6,13 +6,9 @@ import { registerAuthRoutes } from '../routes/auth.js'
 import { registerAttemptsRoutes } from '../routes/attempts.js'
 import { registerProgressRoutes } from '../routes/progress.js'
 import { initAttemptsStore, addAttempt } from '../attemptsStore.js'
-import { initProgressStore, updateProgress } from '../progressStore.js'
-import { Low } from 'lowdb'
-import { JSONFile } from 'lowdb/node'
-import path from 'node:path'
-import fs from 'node:fs'
-import { nanoid } from 'nanoid'
+import { initProgressStore, updateProgress, getProgress } from '../progressStore.js'
 import { QUESTION_KEYS } from '../questions.js'
+import { useTestDatabase, resetData, disconnectTestDatabase } from './prismaTestUtils.mjs'
 
 // Minimal rateLimit bypass: tests rely on direct logic, not on limiter side-effects.
 
@@ -20,17 +16,6 @@ async function buildApp() {
   const app = express()
   app.use(express.json())
   const secret = 'stats-secret'
-  // temp db
-  const tmpDir = path.join(process.cwd(), 'tmp-stats-db', nanoid(6))
-  fs.mkdirSync(tmpDir, { recursive: true })
-  const dbFile = path.join(tmpDir, 'db.json')
-  const adapter = new JSONFile(dbFile)
-  const db = new Low(adapter, { users: [], progress: {} })
-
-  db.data = { users: [], progress: {} }
-  await db.write()
-  await initAttemptsStore(tmpDir)
-  await initProgressStore(tmpDir)
 
   function authMiddleware(req, res, next) {
     const h = req.headers.authorization || ''
@@ -40,24 +25,35 @@ async function buildApp() {
     next()
   }
 
-  registerAuthRoutes(app, { db, JWT_SECRET: secret, allowedDomains: [], authMiddleware })
-  registerProgressRoutes(app, { authMiddleware, getProgress: async (_email) => ({ completedTaskIds: [], lastPath: '/' }), updateProgress })
+  registerAuthRoutes(app, { JWT_SECRET: secret, allowedDomains: [], authMiddleware })
+  registerProgressRoutes(app, { authMiddleware, getProgress, updateProgress })
   registerAttemptsRoutes(app, { authMiddleware })
 
-  return { app, secret, db, tmpDir }
+  return { app, secret }
 }
 
 describe('GET /api/tests/stats', () => {
-  let app, secret, email, token, valueKey
+  let app, secret, email, token, valueKey, prisma
   beforeAll(async () => {
+    prisma = await useTestDatabase('tests-stats')
+    await initAttemptsStore()
+    await initProgressStore()
     const built = await buildApp()
     app = built.app
     secret = built.secret
     email = 'user@example.com'
     valueKey = Object.keys(QUESTION_KEYS)[0]
     token = jwt.sign({ id: 'u1', email }, secret, { expiresIn: '1h' })
-    // Seed two attempts for stats (using a subset so scoring variation is minimal)
-    const answers = QUESTION_KEYS[valueKey].slice(0, QUESTION_KEYS[valueKey].length)
+  })
+
+  afterAll(async () => {
+    await disconnectTestDatabase()
+  })
+
+  beforeEach(async () => {
+    await resetData(prisma)
+    await prisma.user.create({ data: { id: 'u1', email, hash: 'hash' } })
+    const answers = QUESTION_KEYS[valueKey]
     await addAttempt(email, valueKey, answers)
     await addAttempt(email, valueKey, answers)
   })

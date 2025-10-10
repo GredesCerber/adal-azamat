@@ -2,7 +2,7 @@ import { Routes, Route, useLocation } from 'react-router-dom'
 import { Suspense, lazy } from 'react'
 import { useI18n } from '../i18n.jsx'
 import Navbar from '@shared/layout/Navbar.jsx'
-import { RequireAuth } from '../auth.jsx'
+import { RequireAuth } from '@shared/context/auth/AuthProvider.jsx'
 import { AnimatedHeight } from '@shared/ui/AnimatedHeight.jsx'
 
 // Route-based code splitting
@@ -12,7 +12,7 @@ const ValueDetail = lazy(() => import('../pages/ValueDetail.jsx'))
 const Projects = lazy(() => import('../pages/Projects.jsx'))
 const ProjectDetail = lazy(() => import('../pages/ProjectDetail.jsx'))
 const Activities = lazy(() => import('../pages/Activities.jsx'))
-const Tests = lazy(() => import('../pages/Tests.jsx'))
+const Tests = lazy(() => import('@features/tests/pages/TestsPage.jsx'))
 const About = lazy(() => import('../pages/About.jsx'))
 const NotFound = lazy(() => import('../pages/NotFound.jsx'))
 const Login = lazy(() => import('../pages/Login.jsx'))

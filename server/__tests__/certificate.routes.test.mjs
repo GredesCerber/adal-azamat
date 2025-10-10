@@ -1,29 +1,17 @@
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
-import { Low } from 'lowdb'
-import { JSONFile } from 'lowdb/node'
-import path from 'node:path'
-import fs from 'node:fs'
-import { nanoid } from 'nanoid'
 import { registerCertificateRoutes } from '../certificate.js'
 import { registerProgressRoutes } from '../routes/progress.js'
 import { initProgressStore, updateProgress, getProgress } from '../progressStore.js'
 import { QUESTION_KEYS } from '../questions.js'
+import { useTestDatabase, resetData, disconnectTestDatabase } from './prismaTestUtils.mjs'
 
-async function buildApp(totalTasks = 2) {
+async function buildApp(totalTasks = 2, prisma) {
   const app = express()
   const secret = 'cert-secret'
   app.use(express.json())
-  const tmp = path.join(process.cwd(), 'tmp-cert-db', nanoid(6))
-  fs.mkdirSync(tmp, { recursive: true })
-  const dbFile = path.join(tmp, 'db.json')
-  const adapter = new JSONFile(dbFile)
-  const db = new Low(adapter, { users: [], progress: {} })
-  db.data = { users: [], progress: {} }
-  await db.write()
-  await initProgressStore(tmp)
   function authMiddleware(req, res, next) {
     const h = req.headers.authorization || ''
     const m = h.match(/^Bearer (.+)$/)
@@ -32,21 +20,29 @@ async function buildApp(totalTasks = 2) {
     next()
   }
   registerProgressRoutes(app, { authMiddleware, getProgress, updateProgress })
-  registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS: totalTasks, getProgress })
-  return { app, secret, db }
+  registerCertificateRoutes(app, { authMiddleware, prisma, TOTAL_TASKS: totalTasks, getProgress })
+  return { app, secret }
 }
 
 describe('Certificate routes', () => {
-  let app, secret, token, email
+  let app, secret, token, email, prisma
   beforeAll(async () => {
-    const built = await buildApp(3)
+    prisma = await useTestDatabase('certificate-routes')
+    await initProgressStore()
+    const built = await buildApp(3, prisma)
     app = built.app
     secret = built.secret
     email = 'user@example.com'
-    await built.db.read()
-    built.db.data.users.push({ id: 'u1', email, hash: 'x', fullName: 'Test User' })
-    await built.db.write()
     token = jwt.sign({ id: 'u1', email }, secret, { expiresIn: '1h' })
+  })
+
+  afterAll(async () => {
+    await disconnectTestDatabase()
+  })
+
+  beforeEach(async () => {
+    await resetData(prisma)
+    await prisma.user.create({ data: { id: 'u1', email, hash: 'x', fullName: 'Test User' } })
   })
 
   it('401 without auth', async () => {

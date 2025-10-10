@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
 import React from 'react'
-import { AuthProvider, useAuth } from '../auth.jsx'
-import { ProgressProvider, useProgress } from '../progress.jsx'
+import { AuthProvider, useAuth } from '@shared/context/auth/AuthProvider.jsx'
+import { ProgressProvider, useProgress } from '@shared/context/progress/ProgressProvider.jsx'
 
 // This test covers local (demo) mode merge of anonymous progress after registration fallback.
 // It does NOT hit server because api.register/login will throw (no mock VITE_API_URL) and fallback logic triggers.

@@ -3,8 +3,8 @@ import { MemoryRouter } from 'react-router-dom'
 // Import via relative path; Vite alias sometimes not resolved in isolated test transform
 import Values from '../pages/Values.jsx'
 import { I18nProvider } from '../i18n.jsx'
-import { ProgressProvider } from '../progress.jsx'
-import { AuthProvider } from '../auth.jsx'
+import { ProgressProvider } from '@shared/context/progress/ProgressProvider.jsx'
+import { AuthProvider } from '@shared/context/auth/AuthProvider.jsx'
 
 function Wrapper({ children }) {
   return (

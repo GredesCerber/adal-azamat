@@ -1,11 +1,10 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import request from 'supertest'
 import express from 'express'
 import jwt from 'jsonwebtoken'
 import { registerProgressRoutes } from '../routes/progress.js'
 import { initProgressStore, getProgress, updateProgress } from '../progressStore.js'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import { useTestDatabase, resetData, disconnectTestDatabase } from './prismaTestUtils.mjs'
 
 function buildApp() {
   const app = express()
@@ -27,18 +26,22 @@ async function issueToken(secret, email='user@example.com') {
 }
 
 describe('Progress routes', () => {
-  let serverApp, secret, tmpDir
+  let serverApp, secret, prisma
   beforeAll(async () => {
-    tmpDir = path.join(process.cwd(), 'tmp-progress-routes')
-    await fs.mkdir(tmpDir, { recursive: true })
-    await initProgressStore(tmpDir)
+    prisma = await useTestDatabase('progress-routes')
+    await initProgressStore()
     const built = buildApp()
     serverApp = built.app
     secret = built.secret
   })
+
+  afterAll(async () => {
+    await disconnectTestDatabase()
+  })
+
   beforeEach(async () => {
-    // reset isolated progress file
-    await fs.writeFile(path.join(tmpDir, 'progress.json'), JSON.stringify({ schemaVersion: 1, progress: {} }), 'utf8')
+    await resetData(prisma)
+    await prisma.user.create({ data: { id: 'u1', email: 'user@example.com', hash: 'hash' } })
   })
 
   it('returns default progress', async () => {

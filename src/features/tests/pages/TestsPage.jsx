@@ -4,9 +4,8 @@ import { QuestionBlock, AttemptsList, AttemptReview } from '@features/tests/comp
 import WideAuraShell from '@shared/layout/WideAuraShell.jsx'
 import { FadeIn } from '@shared/ui/FadeIn.jsx'
 import { Sparkline } from '@shared/ui/Sparkline.jsx'
-// Use root-relative imports (Vite resolves /src/*) to avoid fragile deep relative paths that broke production build
-import { useAuth } from '/src/auth.jsx'
-import { useProgress } from '/src/progress.jsx'
+import { useAuth } from '@shared/context/auth/AuthProvider.jsx'
+import { useProgress } from '@shared/context/progress/ProgressProvider.jsx'
 import { PASS_THRESHOLD } from '@shared/constants/tests.js'
 import { useTestAttempts } from '../hooks/useTestAttempts.js'
 

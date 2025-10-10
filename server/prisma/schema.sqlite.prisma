@@ -17,6 +17,7 @@ model User {
   fullName    String?
   createdAt   DateTime @default(now())
   progress    Progress?
+  attempts    Attempt[]
 }
 
 model Progress {
@@ -24,6 +25,21 @@ model Progress {
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId            String   @unique
   completedTaskIds  Json
+  passedTestKeys    Json
   lastPath          String   @default("/")
   updatedAt         DateTime @updatedAt
+}
+
+model Attempt {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  valueKey  String
+  answers   Json
+  result    Json
+  createdAt DateTime @default(now())
+  legacyId  Int?
+  ts        BigInt?
+
+  @@index([userId, valueKey, createdAt])
 }

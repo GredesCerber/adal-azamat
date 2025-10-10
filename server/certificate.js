@@ -4,6 +4,7 @@ import { PDFDocument as PDFLibDocument } from 'pdf-lib'
 import pdfLibFontkit from '@pdf-lib/fontkit'
 import { fileURLToPath } from 'node:url'
 import { QUESTION_KEYS } from './questions.js'
+import { getPrisma } from './prismaClient.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -111,12 +112,13 @@ async function generateFallbackPdf({ fullName, email, statusLine }) {
 }
 
 // registerCertificateRoutes now prefers external progress accessor (getProgress) if provided
-export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS, getProgress }) {
+export function registerCertificateRoutes(app, { authMiddleware, prisma, TOTAL_TASKS, getProgress }) {
+  const client = prisma || getPrisma()
+
   app.get('/api/certificate', authMiddleware, async (req, res) => {
     try {
       const email = req.user.email
-      await db.read()
-      const user = db.data.users.find((u) => u.email === email)
+      const user = await client.user.findUnique({ where: { email } })
       const progress = await (typeof getProgress === 'function' ? getProgress(email) : Promise.resolve({ completedTaskIds: [], lastPath: '/' }))
       const completedCount = (progress.completedTaskIds || []).length
       const passedTestKeys = Array.isArray(progress.passedTestKeys) ? progress.passedTestKeys : []
@@ -127,7 +129,7 @@ export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS
       if (!allTasksDone || !allTestsPassed) {
         return res.status(400).json({ error: 'Not completed' })
       }
-      const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
+  const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
       const templateBytes = await tryGenerateFromTemplate({
         fullName,
         email,
@@ -147,8 +149,7 @@ export function registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS
   app.get('/api/certificate/preview', authMiddleware, async (req, res) => {
     try {
       const email = req.user.email
-      await db.read()
-      const user = db.data.users.find((u) => u.email === email)
+      const user = await client.user.findUnique({ where: { email } })
       const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
       const templateBytes = await tryGenerateFromTemplate({
         fullName,

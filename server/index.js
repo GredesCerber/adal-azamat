@@ -4,21 +4,16 @@ import compression from 'compression'
 import cors from 'cors'
 import morgan from 'morgan'
 import jwt from 'jsonwebtoken'
-// PDF generation moved to separate module (see certificate.js)
-import { Low } from 'lowdb'
-import { JSONFile } from 'lowdb/node'
 import { nanoid } from 'nanoid'
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-// Quiz scoring (moved up so we can use in migration before routes)
 import { initAttemptsStore } from './attemptsStore.js'
 import { initProgressStore, getProgress as psGetProgress, updateProgress as psUpdateProgress } from './progressStore.js'
 import { registerAuthRoutes } from './routes/auth.js'
 import { registerProgressRoutes } from './routes/progress.js'
 import { registerAttemptsRoutes } from './routes/attempts.js'
+import { registerCertificateRoutes } from './certificate.js'
 import { PORT, JWT_SECRET, TOTAL_TASKS, ALLOWED_DOMAINS, ALLOWED_ORIGINS, NODE_ENV, logStartup } from './config.js'
 import { QUESTION_KEYS } from './questions.js'
+import { getPrisma } from './prismaClient.js'
 
 const app = express()
 // Response compression (gzip by default) for JSON & text; PDF route will stream already compressed enough
@@ -41,23 +36,10 @@ app.use((req, res, next) => {
 // Add morgan token for request id
 morgan.token('id', (req) => req.id || '-')
 
-// Storage
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-// LowDB JSON storage
-const dataDir = path.join(__dirname, 'data')
-if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true })
-const dbFile = path.join(dataDir, 'db.json')
-const adapter = new JSONFile(dbFile)
-const db = new Low(adapter, { users: [], progress: {} })
-await db.read()
-const SCHEMA_VERSION = 1
-const defaultData = { users: [], progress: {}, /* legacy stores moved out */ meta: { schemaVersion: SCHEMA_VERSION } }
-// Merge existing data with defaults
-db.data = { ...defaultData, ...(db.data || {}) }
-await db.write()
-// Initialize separate stores (legacy migration removed)
-await initAttemptsStore(dataDir)
-await initProgressStore(dataDir)
+// Initialize Prisma client and module-level stores (legacy init contract kept for compatibility)
+const prisma = getPrisma()
+await initAttemptsStore()
+await initProgressStore()
 
 app.use(cors({
   origin: (origin, cb) => {
@@ -104,7 +86,7 @@ function authMiddleware(req, res, next) {
 }
 
 // Register modularized route groups
-registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMiddleware })
+registerAuthRoutes(app, { JWT_SECRET, allowedDomains, authMiddleware })
 registerProgressRoutes(app, { authMiddleware, getProgress: psGetProgress, updateProgress: psUpdateProgress })
 
 // Basic health endpoint
@@ -113,8 +95,7 @@ app.get('/api/health', (_req, res) => {
 })
 
 // Register certificate routes from external module
-import { registerCertificateRoutes } from './certificate.js'
-registerCertificateRoutes(app, { authMiddleware, db, TOTAL_TASKS, getProgress: psGetProgress })
+registerCertificateRoutes(app, { authMiddleware, prisma, TOTAL_TASKS, getProgress: psGetProgress })
 
 registerAttemptsRoutes(app, { authMiddleware })
 

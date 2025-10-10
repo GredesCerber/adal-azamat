@@ -2,9 +2,10 @@ import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import { nanoid } from 'nanoid'
 import { authLimiter } from '../rateLimit.js'
+import { getPrisma } from '../prismaClient.js'
 
 // Registers auth related routes: register, login, me
-export function registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMiddleware }) {
+export function registerAuthRoutes(app, { JWT_SECRET, allowedDomains, authMiddleware }) {
   function publicUser(u) {
     const { id, email, fullName, firstName, lastName, patronymic } = u
     return { id, email, fullName, firstName, lastName, patronymic }
@@ -12,11 +13,12 @@ export function registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMi
 
   app.post('/api/auth/register', authLimiter, async (req, res) => {
     try {
+      const prisma = getPrisma()
       let { email, password, fullName, firstName, lastName, patronymic } = req.body || {}
-      if (!email || !password) return res.status(400).json({ error: 'Missing fields' })
+  if (!email || !password) return res.status(400).json({ error: 'Пропущены поля' })
       email = String(email).trim().toLowerCase()
-      if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Invalid email length' })
-      if (password.length < 6 || password.length > 128) return res.status(400).json({ error: 'Password length 6-128 required' })
+  if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Неверная длина email' })
+  if (password.length < 6 || password.length > 128) return res.status(400).json({ error: 'Пароль должен быть длиной 6–128 символов' })
       // Sanitize name fields (trim + length limit 1..100 when provided)
       const sanitize = (s) => {
         if (s === undefined || s === null) return undefined
@@ -31,21 +33,28 @@ export function registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMi
       // If ALLOWED_DOMAINS configured, enforce; otherwise allow any syntactically valid email
       const domain = email.split('@')[1]
       if (allowedDomains.length && !allowedDomains.includes(domain)) {
-        return res.status(400).json({ error: 'Email domain not allowed' })
+        return res.status(400).json({ error: 'Домен email не разрешён' })
       }
-  // Relaxed email pattern: local part (no spaces/@), an @, domain labels separated by dots (at least one dot), final label >=2 chars.
-  // Unicode letters/numbers allowed; we keep it permissive intentionally.
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u
-  if (!emailRegex.test(email)) return res.status(400).json({ error: 'Invalid email format' })
-      await db.read()
-      if (db.data.users.find(u => u.email === email)) {
-        return res.status(400).json({ error: 'Email already registered' })
+  // Very permissive validation: require exactly one '@' and non-empty local/domain parts.
+  // Minimal validation: only require presence of '@'
+  if (!email.includes('@')) return res.status(400).json({ error: 'Неверный формат email' })
+      const existing = await prisma.user.findUnique({ where: { email } })
+      if (existing) {
+        return res.status(400).json({ error: 'Email уже зарегистрирован' })
       }
       const id = nanoid()
       const hash = await bcrypt.hash(password, 10)
-      const user = { id, email, hash, fullName, firstName, lastName, patronymic }
-      db.data.users.push(user)
-      await db.write()
+      const user = await prisma.user.create({
+        data: {
+          id,
+          email,
+          hash,
+          fullName: fullName ?? null,
+          firstName: firstName ?? null,
+          lastName: lastName ?? null,
+          patronymic: patronymic ?? null,
+        },
+      })
       const token = jwt.sign({ id, email }, JWT_SECRET, { expiresIn: '7d' })
       res.json({ token, user: publicUser(user) })
     } catch (e) {
@@ -56,17 +65,16 @@ export function registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMi
 
   app.post('/api/auth/login', authLimiter, async (req, res) => {
     try {
+      const prisma = getPrisma()
       let { email, password } = req.body || {}
-      if (!email || !password) return res.status(400).json({ error: 'Missing fields' })
+  if (!email || !password) return res.status(400).json({ error: 'Пропущены поля' })
       email = String(email).trim().toLowerCase()
-  if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Invalid email length' })
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u
-  if (!emailRegex.test(email)) return res.status(400).json({ error: 'Invalid email format' })
-      await db.read()
-      const user = db.data.users.find((u) => u.email === email)
-      if (!user) return res.status(404).json({ error: 'User not found' })
-      const ok = await bcrypt.compare(password, user.hash)
-      if (!ok) return res.status(401).json({ error: 'Invalid credentials' })
+  if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Неверная длина email' })
+  if (!email.includes('@')) return res.status(400).json({ error: 'Неверный формат email' })
+      const user = await prisma.user.findUnique({ where: { email } })
+    if (!user) return res.status(404).json({ error: 'Пользователь не найден' })
+  const ok = await bcrypt.compare(password, user.hash)
+  if (!ok) return res.status(401).json({ error: 'Неправильный пароль' })
       const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' })
       res.json({ token, user: publicUser(user) })
     } catch (e) {
@@ -76,8 +84,8 @@ export function registerAuthRoutes(app, { db, JWT_SECRET, allowedDomains, authMi
   })
 
   app.get('/api/me', authMiddleware, async (req, res) => {
-    await db.read()
-    const user = db.data.users.find((u) => u.id === req.user.id)
+    const prisma = getPrisma()
+    const user = await prisma.user.findUnique({ where: { id: req.user.id } })
     if (!user) return res.status(404).json({ error: 'Not found' })
     res.json({ user: publicUser(user) })
   })

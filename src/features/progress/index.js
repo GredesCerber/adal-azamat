@@ -1,1 +1,1 @@
-export * from '../../progress.jsx'
+export * from '@shared/context/progress/ProgressProvider.jsx'

@@ -1,44 +1,48 @@
 ## AdalAzamat – AI Coding Guide
-Goal: keep patches surgical and aligned with existing patterns; never broad‑reformat.
+Goal: keep patches surgical and aligned with existing patterns; prefer small, reversible edits.
 
-### Architecture snapshot
-- Root: React 18 + Vite 5 + Tailwind SPA (`src/`), optional Express API under `server/` (own `package.json`).
-- Dev: Vite proxies `/api` → `127.0.0.1:4000`; prod must consume `import.meta.env.VITE_API_URL` (never hardcode hosts).
-- PDF certificates live server-side only (`server/certificate.js` + `templates/certificate_template.pdf`). Client PDF libs were removed for bundle size.
+### Quick architecture snapshot
+- Client: React 18 + Vite 5 + Tailwind (SPA under `src/`). Entry via `main.jsx` → `App.jsx` routes. Vite aliases in `vite.config.js` (`@shared`, `@features`, `@components`, `@ui`).
+- Server: Optional Express API in `server/` (separate package.json). Persistence uses Prisma + SQLite by default (`server/prisma/schema.sqlite.prisma` → `server/prisma/dev.db`).
+- PDF certificates are generated server-side only (`server/certificate.js` + `server/templates/certificate_template.pdf`). Do not reintroduce client-side PDF generation.
 
-### Module layout & aliases
-- Path aliases (`vite.config.js`): `@shared` → `src/shared`, `@features` → `src/features`, `@components` legacy bridge, `@ui` for shared UI.
-- Legacy entry points (`src/auth.jsx`, `src/progress.jsx`, `src/pages/Tests.jsx`) are stubs—import from the new feature slices instead.
-- Questions & value metadata live in `src/data/{questions,values}.js`; reuse them rather than duplicating arrays.
+### Data layer & Prisma notes (important)
+- Canonical schema and DB live in `server/prisma/`.
+- Prisma client lifecycle is managed in `server/prismaClient.js` via `configurePrisma`, `getPrisma`, `resetPrisma` — use these helpers when writing server code or tests.
+- Tests run isolated SQLite instances via `server/__tests__/prismaTestUtils.mjs`. That helper runs `prisma db push` with a temporary `DATABASE_URL` and then calls `configurePrisma` to point the client to the test DB. Avoid running `prisma` CLI from the repo root without `--schema` (it can create nested `prisma/` folders).
 
-### Auth & progress model
-- Auth context in `shared/context/auth/AuthProvider.jsx` handles local demo storage + server JWT fallback; it normalizes emails to lowercase and restricts demo domains (`gmail.com`, `mail.ru`).
-- Session data lives under keys defined in `shared/constants/storageKeys.js`; don’t invent new localStorage names.
-- Progress persistence (`shared/context/progress/ProgressProvider.jsx`) dedupes `completedTaskIds`, tracks `passedTestKeys`, and throttles API updates—extend via its helpers instead of manual localStorage writes.
+### Server conventions
+- Add new API routes under `server/routes/` and register them in `server/index.js` with the existing modular pattern (registerXxxRoutes(app, deps)).
+- Stores live as small modules (e.g., `attemptsStore.js`, `progressStore.js`) and expose init/update helpers. Prefer using Prisma-backed stores found in `server/*Store.js` as templates.
+- Validation: endpoints return { error: string } on client-visible failures. Follow existing response shapes to keep frontend error handling working.
 
-### Tests feature refactor (Oct 2025)
-- New page: `features/tests/pages/TestsPage.jsx`; hook `useTestAttempts.js` owns fetching, caching, offline fallbacks, and `PASS_THRESHOLD` logic (import from `@shared/constants/tests.js`).
-- When adding attempt logic, update `server/attemptsStore.js` + API wrappers and ensure offline mode still synthesizes attempts correctly.
+### Test & CI specifics
+- All tests run with Vitest from repo root (`npm test`). Server tests rely on `prismaTestUtils.mjs` to create ephemeral SQLite DBs in `tmp/prisma-tests`.
+- On Windows the test helper invokes the Prisma entrypoint via Node (works cross-platform). When troubleshooting tests, check `tmp/prisma-tests/*.sqlite` files and `server/node_modules/.prisma` output.
+- After test runs `npm run posttest` clears `tmp/` (see `scripts/cleanup-tmp.mjs`).
 
-### Client-side patterns
-- Fetch exclusively through `src/api.js`; it injects bearer tokens, handles 401 by dispatching `adalazamat:unauthorized`, and supports PDF responses.
-- Use `shared/layout/WideAuraShell.jsx` for layout spacing (`topGap` prop) and `shared/layout/Navbar.jsx` for the hover prefetch map.
-- Shared animations rely on `<FadeIn>` + `[data-fade]`; avoid bespoke keyframes unless they’re promoted to a shared utility.
+### Developer workflows (concrete commands)
+- Install client deps: `npm install` (root).
+- Install server deps: `npm --prefix server install` (or run `npm run server:install`).
+- Dev (client only): `npm run dev`.
+- Dev (client + API): `npm run dev:all` (kills ports 4000/5173, installs server deps, starts server + Vite).
+- Run tests: `npm test` (Vitest).
+- Generate / push Prisma schema (server): from `server/` run `npm run prisma:generate` / `npm run prisma:push` — or use `npx --prefix server prisma db push --schema server/prisma/schema.sqlite.prisma` from repo root.
+- Migrate legacy JSON: `node server/migrate-json-to-sqlite.js` (it backs up `server/data/*.json`).
 
-### Server expectations
-- Add routes in `server/routes/` and register them in `server/index.js`; persistence utilities follow “read JSON → mutate → write” (`attemptsStore.js`, `progressStore.js`).
-- Validate `valueKey`, array lengths, and auth before mutating; respond with `{ error: string }` on failure to satisfy client error handling.
+### Project-specific patterns & gotchas
+- Client fetch wrapper: `src/api.js` injects tokens and converts PDF responses — always use it rather than calling fetch directly.
+- Auth flow: `shared/context/auth/AuthProvider.jsx` normalizes emails and dispatches `adalazamat:unauthorized` on 401 — tests and components rely on this event.
+- Progress merging: `ProgressProvider` dedupes completedTaskIds and throttles server updates; follow its helpers to avoid race conditions.
+- Do not reintroduce client-side PDF libs; certificate generation is server-only.
 
-### Workflows & scripts
-- Install client deps with `npm install`; server deps with `npm --prefix server install` (auto-run inside `npm run dev:all`).
-- Development: `npm run dev` (client only) or `npm run dev:all` (kills busy ports, installs server deps, runs server+client).
-- QA: `npm run preview:prod` (build + preview), `npm run analyze` (bundle stats), `npm test` / `npm run test:ui` (Vitest + RTL), `npm run clean:tmp[:dry]` for temp folders.
-- Lint styles via `npm run lint`; CI workflow (`.github/workflows/tests.yml`) blocks merges on failures.
+### Files to reference when coding
+- Client: `src/api.js`, `src/shared/context/auth/AuthProvider.jsx`, `src/shared/context/progress/ProgressProvider.jsx`, `src/data/questions.js`, `src/data/values.js`.
+- Server: `server/index.js`, `server/prismaClient.js`, `server/attemptsStore.js`, `server/progressStore.js`, `server/routes/*.js`, `server/__tests__/prismaTestUtils.mjs`.
 
-### Guardrails
-- Keep everything ESM; do not reintroduce removed news/YouTube/gallery subsystems or client-side PDF generation.
-- Use existing constants (`PASS_THRESHOLD`, storage keys) and context helpers instead of new globals.
-- Prefer lazy-loaded routes for sizable features to avoid inflating the initial bundle; remove dead code only after confirming zero imports.
+### Small editing rules
+- Keep diffs minimal: prefer single-file edits. Avoid reformatting unrelated files.
+- Preserve public API shapes (route payloads, JSON response formats) unless explicitly requested and accompanied by frontend changes.
+- When adding dependencies, prefer adding them to `server/package.json` (server-only) or root `package.json` when used by client.
 
-### When unsure
-- Mirror nearby code (e.g., progress or tests hooks), search before deleting, and keep diffs minimal. Reach out if behaviour isn’t covered by existing patterns.
+If anything in this doc is unclear or you want me to expand examples (e.g., a template for adding a new Prisma-backed store + tests), tell me which area to expand and I will update this file.

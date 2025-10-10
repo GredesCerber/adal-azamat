@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useI18n } from '../i18n.jsx'
-import { useProgress } from '../progress.jsx'
-import { useAuth } from '../auth.jsx'
+import { useProgress } from '@shared/context/progress/ProgressProvider.jsx'
+import { useAuth } from '@shared/context/auth/AuthProvider.jsx'
 import WideAuraShell from '@shared/layout/WideAuraShell.jsx'
 import { FadeIn } from '@shared/ui/FadeIn.jsx'
 

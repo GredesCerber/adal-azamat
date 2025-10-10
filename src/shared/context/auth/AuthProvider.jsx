@@ -67,9 +67,9 @@ export function AuthProvider({ children }) {
         return { ok: true }
       } catch {}
       email = email.trim().toLowerCase()
-      const allowedDomains = ['gmail.com','mail.ru']
-      const parts = email.split('@'); if (parts.length !== 2 || !allowedDomains.includes(parts[1])) throw new Error('Email должен быть на gmail.com или mail.ru')
-      const users = loadUsers(); if (users[email]) throw new Error('User already exists')
+    // Minimal validation: only require presence of '@'
+    if (!email.includes('@')) throw new Error('Неверный формат email')
+      const users = loadUsers(); if (users[email]) throw new Error('Email уже зарегистрирован')
       const salt = Math.random().toString(36).slice(2); const hash = await sha256(password + ':' + salt)
       const { firstName, lastName, patronymic, fullName: directFull } = profile
       const fullName = directFull || [lastName, firstName, patronymic].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()
@@ -91,8 +91,8 @@ export function AuthProvider({ children }) {
         mergeAnonymousProgress(serverUser.email)
         return { ok: true }
       } catch {}
-      email = email.trim().toLowerCase(); const users = loadUsers(); const u = users[email]; if (!u) throw new Error('User not found')
-      const hash = await sha256(password + ':' + u.salt); if (hash !== u.hash) throw new Error('Invalid password')
+  email = email.trim().toLowerCase(); const users = loadUsers(); const u = users[email]; if (!u) throw new Error('Пользователь не найден')
+  const hash = await sha256(password + ':' + u.salt); if (hash !== u.hash) throw new Error('Неправильный пароль')
       saveSession(email, null)
       setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic })
       mergeAnonymousProgress(email)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { useAuth } from '../auth.jsx'
+import { useAuth } from '@shared/context/auth/AuthProvider.jsx'
 import { useI18n } from '../i18n.jsx'
 
 export default function Register() {
@@ -20,8 +20,8 @@ export default function Register() {
   }
   function validateEmail(current) {
     const e = normalizeEmail(current)
-    // Relaxed syntax check: non-space local@domain.tld (tld length >=2)
-    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/u.test(e)
+  // Minimal validation: only require presence of '@'
+  const ok = e.includes('@')
     if (!ok) {
       setEmailError('Введите корректный email')
       return false
@@ -35,8 +35,8 @@ export default function Register() {
     setError('')
     const ok = validateEmail(email)
     if (!ok) return
-    const res = await register('', normalizeEmail(email), password, { firstName, lastName, patronymic })
-    if (!res.ok) setError(res.error || 'Error')
+  const res = await register(normalizeEmail(email), password, { firstName, lastName, patronymic })
+  if (!res.ok) setError(res.error || 'Ошибка')
     else navigate('/')
   }
 
@@ -61,7 +61,7 @@ export default function Register() {
         <div>
           <label className="block text-sm font-medium">Email</label>
           <input
-            type="email"
+            type="text"
             required
             value={email}
             onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError('') }}

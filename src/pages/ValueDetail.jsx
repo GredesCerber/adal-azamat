@@ -2,7 +2,7 @@ import { useParams, Link } from 'react-router-dom'
 import { getValueBySlug } from '../data/values.js'
 import { useI18n } from '../i18n.jsx'
 import { useEffect } from 'react'
-import { useProgress } from '../progress.jsx'
+import { useProgress } from '@shared/context/progress/ProgressProvider.jsx'
 
 export default function ValueDetail() {
   const { slug } = useParams()

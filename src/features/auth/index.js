@@ -1,2 +1,1 @@
-export * from '../../auth.jsx'
-export { RequireAuth } from '../../auth.jsx'
+export * from '@shared/context/auth/AuthProvider.jsx'

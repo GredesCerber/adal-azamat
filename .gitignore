@@ -31,6 +31,7 @@ tmp-test-progress/
 # NOTE: If server/data is used for runtime JSON stores, keep ignored; if migrating to DB, adjust.
 server/data/
 server/.env
+server/prisma/dev.db
 # (legacy nested server/server removed — directory больше не используется)
 
 # Generated certificates or exported PDFs (avoid committing large/bilingual runtime exports)

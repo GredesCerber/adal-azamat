@@ -31,7 +31,7 @@ export default function Navbar() {
 		'/values': () => import('../../pages/Values.jsx'),
 		'/projects': () => import('../../pages/Projects.jsx'),
 		'/activities': () => import('../../pages/Activities.jsx'),
-		'/tests': () => import('../../pages/Tests.jsx'),
+		'/tests': () => import('../../features/tests/pages/TestsPage.jsx'),
 		'/about': () => import('../../pages/About.jsx'),
 		'/login': () => import('../../pages/Login.jsx'),
 		'/register': () => import('../../pages/Register.jsx'),

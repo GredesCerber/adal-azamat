@@ -8,7 +8,7 @@
 - Регистрация и вход (email + пароль), ввод ФИО на регистрации
 - Отслеживание прогресса по заданиям, кнопка «Продолжить с последнего места»
 - Генерация сертификата (PDF) после выполнения всех заданий (с ФИО и email)
- - Опциональный Node/Express бэкенд (JWT, bcrypt, lowdb) для серверного хранения пользователей/прогресса и выдачи PDF-сертификата
+- Опциональный Node/Express бэкенд (JWT, bcrypt, Prisma/SQLite) для серверного хранения пользователей/прогресса и выдачи PDF-сертификата
 
 Удалено при оптимизации (упрощение кода / снижение зависимостей):
 - Система новостей и ключевых тезисов (news / keyTheses)
@@ -39,10 +39,12 @@
 - Tailwind CSS 3
 
 ## Структура
-- `src/pages` — страницы (Home, Values, Activities, Tests, About, Login, Register, Certificate)
-- `src/components/Navbar.jsx` — верхнее меню навигации
- - `src/auth.jsx` — клиентская аутентификация (демо)
- - `src/progress.jsx` — прогресс (выполненные задания, последнее место)
+- `src/pages` — основные страницы (Home, Values, Activities, About, Login, Register, Certificate и т.д.)
+- `src/app/App.jsx` — маршрутизация + layout для страниц
+- `src/shared/context/auth/AuthProvider.jsx` — клиентская аутентификация (демо) + обработка серверных токенов
+- `src/shared/context/progress/ProgressProvider.jsx` — прогресс (выполненные задания, последнее место, пройденные тесты)
+- `src/features/tests` — обновлённый модуль тестов (страница `TestsPage`, хуки, компоненты)
+- `src/shared/layout/Navbar.jsx` — верхнее меню навигации
 
 ## Запуск
 1. Установите зависимости: `npm install`
@@ -86,7 +88,7 @@
 - Генерация PDF теперь выполняется только на сервере (pdf-lib + шаблон). Клиентский jsPDF fallback удалён для упрощения.
  
 ## Бэкенд (опционально)
-В проект добавлен минимальный сервер на Express: JWT-аутентификация, хэш паролей через bcrypt, хранение в `server/data/db.json` (lowdb), синхронизация прогресса, серверная выдача PDF-сертификата.
+В проект добавлен минимальный сервер на Express: JWT-аутентификация, хэш паролей через bcrypt, хранение в SQLite через Prisma (`server/prisma/dev.db` по умолчанию), синхронизация прогресса и серверная выдача PDF-сертификата. Скрипт `server/migrate-json-to-sqlite.js` позволяет импортировать старые JSON-дампы из `server/data` (см. `server/README-MIGRATE-SQLITE.md`).
 
 Запуск:
 1) Установка зависимостей сервера (из корня проекта):
@@ -109,7 +111,7 @@ API (основные):
 	- `POST /api/auth/register` `{ email, password, firstName?, lastName?, patronymic?, fullName? }`
 	- `POST /api/auth/login` `{ email, password }`
 	- `GET /api/me`
-- Прогресс:
+	- Прогресс:
 	- `GET /api/progress`
 	- `POST /api/progress` `{ completedTaskIds, lastPath }`
 - Тесты:
@@ -128,6 +130,7 @@ API (основные):
 Безопасность:
 - Пароли хэшируются (bcryptjs), JWT с экспирацией 7d.
 - Ограничение доменов email (переменная `ALLOWED_DOMAINS`).
+- Сообщения об ошибках аутентификации локализованы на русский (`Неверный формат email`, `Email уже зарегистрирован`, `Пользователь не найден`, `Неправильный пароль`).
 - Валидация email/пароля, длины массива ответов, whitelist valueKey.
 - Централизованный error handler + 404.
 - Простая in-memory защита частоты (rate limit) для auth и attempts.

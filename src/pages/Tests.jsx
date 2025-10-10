@@ -1,3 +1,2 @@
-// Legacy stub -> export new feature page implementation
+// Legacy stub kept for backward compatibility; main app imports feature module directly
 export { default } from '@features/tests/pages/TestsPage.jsx'
-import { useAuth } from '../auth.jsx'

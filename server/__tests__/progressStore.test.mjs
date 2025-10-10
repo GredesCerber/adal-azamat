@@ -1,20 +1,22 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
-import fs from 'node:fs/promises'
-import path from 'node:path'
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import { initProgressStore, getProgress, updateProgress } from '../progressStore.js'
+import { useTestDatabase, resetData, disconnectTestDatabase } from './prismaTestUtils.mjs'
 
 describe('progressStore', () => {
-  const tmpDir = path.join(process.cwd(), 'tmp-test-progress')
   const email = 'user@example.com'
+  let prisma
 
   beforeAll(async () => {
-    await fs.mkdir(tmpDir, { recursive: true })
-    await initProgressStore(tmpDir)
+    prisma = await useTestDatabase('progress-store')
+    await initProgressStore()
+  })
+
+  afterAll(async () => {
+    await disconnectTestDatabase()
   })
 
   beforeEach(async () => {
-    const file = path.join(tmpDir, 'progress.json')
-    await fs.writeFile(file, JSON.stringify({ schemaVersion: 1, progress: {} }), 'utf8')
+    await resetData(prisma)
   })
 
   it('returns default structure when empty', async () => {
@@ -24,6 +26,7 @@ describe('progressStore', () => {
   })
 
   it('merges completedTaskIds without duplicates', async () => {
+    await prisma.user.create({ data: { id: 'u1', email, hash: 'hash' } })
     await updateProgress(email, { completedTaskIds: ['a','b'], lastPath: '/v1' })
     await updateProgress(email, { completedTaskIds: ['b','c'] })
     const progress = await getProgress(email)
@@ -32,6 +35,7 @@ describe('progressStore', () => {
   })
 
   it('updates lastPath when provided', async () => {
+    await prisma.user.create({ data: { id: 'u1', email, hash: 'hash' } })
     await updateProgress(email, { completedTaskIds: ['x'], lastPath: '/first' })
     await updateProgress(email, { completedTaskIds: [], lastPath: '/second' })
     const progress = await getProgress(email)

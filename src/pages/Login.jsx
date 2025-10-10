@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
-import { useAuth } from '../auth.jsx'
+import { useAuth } from '@shared/context/auth/AuthProvider.jsx'
 import { useI18n } from '../i18n.jsx'
-import { useProgress } from '../progress.jsx'
+import { useProgress } from '@shared/context/progress/ProgressProvider.jsx'
 
 export default function Login() {
   const { t } = useI18n()
@@ -20,7 +20,7 @@ export default function Login() {
     setError('')
     const res = await login(email, password)
     if (!res.ok) {
-      setError(res.error || 'Error')
+      setError(res.error || 'Ошибка')
     } else {
       navigate(from)
     }
