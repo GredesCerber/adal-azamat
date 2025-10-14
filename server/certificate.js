@@ -122,20 +122,23 @@ export function registerCertificateRoutes(app, { authMiddleware, prisma, TOTAL_T
       const progress = await (typeof getProgress === 'function' ? getProgress(email) : Promise.resolve({ completedTaskIds: [], lastPath: '/' }))
       const completedCount = (progress.completedTaskIds || []).length
       const passedTestKeys = Array.isArray(progress.passedTestKeys) ? progress.passedTestKeys : []
-      const totalTests = Object.keys(QUESTION_KEYS)
+      const testKeys = Object.keys(QUESTION_KEYS)
       const passedTestsCount = passedTestKeys.length
       const allTasksDone = completedCount >= TOTAL_TASKS
-      const allTestsPassed = passedTestsCount >= totalTests.length && totalTests.every(k => passedTestKeys.includes(k))
+      const allTestsPassed = passedTestsCount >= testKeys.length && testKeys.every(k => passedTestKeys.includes(k))
       if (!allTasksDone || !allTestsPassed) {
-        return res.status(400).json({ error: 'Not completed' })
+        const unmet = []
+        if (!allTasksDone) unmet.push(`интерактивные задания (${completedCount}/${TOTAL_TASKS})`)
+        if (!allTestsPassed) unmet.push(`тесты (${passedTestsCount}/${testKeys.length})`)
+        return res.status(400).json({ error: `Необходимо завершить ${unmet.join(' и ')}.` })
       }
-  const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
+      const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
       const templateBytes = await tryGenerateFromTemplate({
         fullName,
         email,
-        statusLine: `Все задания и тесты выполнены (задания ${completedCount}/${TOTAL_TASKS}, тесты ${passedTestsCount}/${totalTests.length}).`,
+        statusLine: `Все задания и тесты выполнены (задания ${completedCount}/${TOTAL_TASKS}, тесты ${passedTestsCount}/${testKeys.length}).`,
       })
-      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: `Все задания и тесты выполнены (задания ${completedCount}/${TOTAL_TASKS}, тесты ${passedTestsCount}/${totalTests.length}).` })
+      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: `Все задания и тесты выполнены (задания ${completedCount}/${TOTAL_TASKS}, тесты ${passedTestsCount}/${testKeys.length}).` })
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Cache-Control', 'no-store')
       setAttachmentHeaders(res, `certificate_${fullName || email}`)

@@ -12,7 +12,8 @@ export default function Certificate() {
   const { user } = useAuth()
   const { progress } = useProgress()
   const [status, setStatus] = useState(null) // { type: 'error'|'info'|'success', message }
-  const [loading, setLoading] = useState(false)
+  const [finalLoading, setFinalLoading] = useState(false)
+  const [previewLoading, setPreviewLoading] = useState(false)
 
   const completedCount = progress.completedTaskIds.length
   const tasksProgress = completedCount / TOTAL_TASKS
@@ -42,7 +43,7 @@ export default function Certificate() {
   const generate = async () => {
     if (!user) return
     setStatus(null)
-    setLoading(true)
+    setFinalLoading(true)
     // Всегда пробуем серверный сертификат (через /api прокси или VITE_API_URL)
     try {
       const res = await api.getCertificate()
@@ -54,24 +55,24 @@ export default function Certificate() {
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 2000)
       setStatus({ type: 'success', message: 'Сертификат успешно скачан.' })
-      return
     } catch (e) {
-      // Если сервер ответил ошибкой (например, задания не выполнены) — не обходим её
-      if (e && e.status) {
+      if (e && e.status === 401) {
+        setStatus({ type: 'error', message: 'Сессия истекла. Пожалуйста, войдите снова.' })
+      } else if (e && e.status) {
         const msg = e.data?.error || 'Не удалось сгенерировать сертификат на сервере.'
         setStatus({ type: 'error', message: msg })
-        return
+      } else {
+        setStatus({ type: 'error', message: 'Сервер недоступен. Повторите позже.' })
       }
-      // Если сеть недоступна — упадём в клиентский fallback ниже
+    } finally {
+      setFinalLoading(false)
     }
-    setStatus({ type: 'error', message: 'Сервер недоступен. Повторите позже.' })
-    setLoading(false)
   }
 
   const preview = async () => {
     if (!user) return
     setStatus(null)
-    setLoading(true)
+    setPreviewLoading(true)
     try {
       const res = await api.getCertificatePreview()
       const blob = await res.blob()
@@ -83,12 +84,18 @@ export default function Certificate() {
       setTimeout(() => URL.revokeObjectURL(url), 2000)
       setStatus({ type: 'success', message: 'Предварительный сертификат скачан.' })
     } catch (e) {
-      const msg = e?.data?.error || 'Не удалось получить предварительный сертификат.'
-      setStatus({ type: 'error', message: msg })
+      if (e && e.status === 401) {
+        setStatus({ type: 'error', message: 'Сессия истекла. Пожалуйста, войдите снова.' })
+      } else {
+        const msg = e?.data?.error || 'Не удалось получить предварительный сертификат.'
+        setStatus({ type: 'error', message: msg })
+      }
     }
-    setLoading(false)
+    setPreviewLoading(false)
   }
 
+  const finalDisabled = finalLoading || !allDone
+  const previewDisabled = previewLoading
 
   return (
     <section className="max-w-xl mx-auto">
@@ -119,25 +126,37 @@ export default function Certificate() {
             </div>
           )}
           {!allDone && (
-            <div className="space-y-3">
-              <div className="p-3 rounded bg-yellow-50 text-yellow-900 border border-yellow-200">
-                {t('certificate.notReady')}<br />
-                {!allTasksDone && (
-                  <span className="block text-xs mt-1">Не завершены интерактивные задания.</span>
-                )}
-                {!allTestsPassed && (
-                  <span className="block text-xs mt-1">Не пройдены тесты: {missingTests.map(m => m.label).join(', ') || '—'}</span>
-                )}
-              </div>
-              <button disabled={loading} onClick={preview} className={`inline-flex items-center justify-center rounded-md px-4 py-2 text-white text-sm font-medium ${loading ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-600 hover:bg-slate-700'}`}>
-                {loading ? 'Загрузка...' : t('certificate.preview')}
-              </button>
+            <div className="p-3 rounded bg-yellow-50 text-yellow-900 border border-yellow-200">
+              {t('certificate.notReady')}<br />
+              {!allTasksDone && (
+                <span className="block text-xs mt-1">Не завершены интерактивные задания.</span>
+              )}
+              {!allTestsPassed && (
+                <span className="block text-xs mt-1">Не пройдены тесты: {missingTests.map(m => m.label).join(', ') || '—'}</span>
+              )}
             </div>
           )}
-          {allDone && (
-            <button disabled={loading} onClick={generate} className={`inline-flex items-center justify-center rounded-md px-4 py-2 text-white text-sm font-medium ${loading ? 'bg-green-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`}>
-              {loading ? 'Загрузка...' : t('certificate.download')}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              type="button"
+              disabled={finalDisabled}
+              onClick={generate}
+              title={!allDone ? 'Завершите все задания и тесты, чтобы получить сертификат.' : undefined}
+              className={`inline-flex items-center justify-center rounded-md px-4 py-2 text-white text-sm font-medium ${finalDisabled ? 'bg-green-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`}
+            >
+              {finalLoading ? 'Загрузка...' : t('certificate.download')}
             </button>
+            <button
+              type="button"
+              disabled={previewDisabled}
+              onClick={preview}
+              className={`inline-flex items-center justify-center rounded-md px-4 py-2 text-white text-sm font-medium ${previewDisabled ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-600 hover:bg-slate-700'}`}
+            >
+              {previewLoading ? 'Загрузка...' : t('certificate.preview')}
+            </button>
+          </div>
+          {!allDone && (
+            <p className="text-xs text-slate-600">После выполнения всех условий кнопка действительного сертификата станет активной.</p>
           )}
         </div>
       )}

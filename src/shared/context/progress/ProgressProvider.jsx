@@ -21,11 +21,17 @@ export function ProgressProvider({ children }) {
       if (!user?.email) { setProgress({ completedTaskIds: [], lastPath: '/' }); return }
       try {
         const server = await api.getProgress()
-        setProgress({
+        const synced = {
           completedTaskIds: server.completedTaskIds || [],
           lastPath: server.lastPath || '/',
           passedTestKeys: server.passedTestKeys || [],
-        })
+        }
+        lastPersistedRef.current = {
+          completedTaskIds: [...synced.completedTaskIds],
+          lastPath: synced.lastPath,
+          passedTestKeys: [...synced.passedTestKeys],
+        }
+        setProgress(synced)
       } catch (e) {
         console.debug('[progress] failed to fetch server progress', e)
         setProgress({ completedTaskIds: [], lastPath: '/' })
@@ -39,42 +45,78 @@ export function ProgressProvider({ children }) {
   // inFlightRef prevents overlapping identical requests.
   const lastPersistedRef = useRef(null)
   const inFlightRef = useRef(false)
+  const pendingRef = useRef(null)
+
+  const isSameProgress = useCallback((a, b) => {
+    if (!a || !b) return !a && !b
+    if (a.lastPath !== b.lastPath) return false
+    const idsA = a.completedTaskIds || []
+    const idsB = b.completedTaskIds || []
+    if (idsA.length !== idsB.length) return false
+    for (let i = 0; i < idsA.length; i += 1) {
+      if (idsA[i] !== idsB[i]) return false
+    }
+    const passedA = a.passedTestKeys || []
+    const passedB = b.passedTestKeys || []
+    if (passedA.length !== passedB.length) return false
+    for (let i = 0; i < passedA.length; i += 1) {
+      if (passedA[i] !== passedB[i]) return false
+    }
+    return true
+  }, [])
 
   // Reset snapshot when user changes (logout / login another user)
-  useEffect(() => { lastPersistedRef.current = null; inFlightRef.current = false }, [user?.email])
+  useEffect(() => {
+    lastPersistedRef.current = null
+    inFlightRef.current = false
+    pendingRef.current = null
+  }, [user?.email])
 
-  const persist = useCallback(async (next) => {
+  const flushQueue = useCallback(async () => {
     if (!user?.email) return
-    const prev = lastPersistedRef.current
-    if (prev &&
-      prev.lastPath === next.lastPath &&
-      Array.isArray(prev.completedTaskIds) && Array.isArray(next.completedTaskIds) &&
-      Array.isArray(prev.passedTestKeys) && Array.isArray(next.passedTestKeys) &&
-      prev.completedTaskIds.length === next.completedTaskIds.length &&
-      prev.passedTestKeys.length === next.passedTestKeys.length &&
-      prev.completedTaskIds.every((v, i) => v === next.completedTaskIds[i]) &&
-      prev.passedTestKeys.every((v, i) => v === next.passedTestKeys[i])
-    ) {
-      return // no diff
-    }
-    if (inFlightRef.current) {
-      // Avoid queue explosion: simply skip; a subsequent state change will trigger persist again.
-      return
-    }
+    if (inFlightRef.current) return
     inFlightRef.current = true
     try {
-      await api.saveProgress(next)
-      lastPersistedRef.current = {
-        completedTaskIds: [...next.completedTaskIds],
-        lastPath: next.lastPath,
-        passedTestKeys: [...(next.passedTestKeys || [])]
+      while (pendingRef.current) {
+        const next = pendingRef.current
+        if (isSameProgress(lastPersistedRef.current, next)) {
+          pendingRef.current = null
+          break
+        }
+        pendingRef.current = null
+        try {
+          await api.saveProgress(next)
+          lastPersistedRef.current = {
+            completedTaskIds: [...(next.completedTaskIds || [])],
+            lastPath: next.lastPath,
+            passedTestKeys: [...(next.passedTestKeys || [])],
+          }
+        } catch (error) {
+          console.debug('[progress] save failed', error)
+          pendingRef.current = next
+          break
+        }
       }
-    } catch (e) {
-      console.debug('[progress] save failed', e)
     } finally {
       inFlightRef.current = false
+      if (pendingRef.current) {
+        // Attempt to flush remaining work on next tick to avoid tight loop
+        setTimeout(flushQueue, 150)
+      }
     }
-  }, [user?.email])
+  }, [isSameProgress, user?.email])
+
+  const persist = useCallback((next) => {
+    if (!user?.email) return
+    if (isSameProgress(lastPersistedRef.current, next)) return
+    pendingRef.current = {
+      completedTaskIds: [...(next.completedTaskIds || [])],
+      lastPath: next.lastPath,
+      passedTestKeys: [...(next.passedTestKeys || [])],
+    }
+    // Use microtask to allow batching synchronous state updates before flushing
+    Promise.resolve().then(() => flushQueue()).catch(() => {})
+  }, [flushQueue, isSameProgress, user?.email])
 
   const markTaskCompleted = useCallback((taskId) => {
     setProgress(prev => {

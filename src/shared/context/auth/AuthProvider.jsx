@@ -55,6 +55,13 @@ export function AuthProvider({ children }) {
     if (session?.email) { const users = loadUsers(); const u = users[session.email]; if (u) setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic }) }
   }, [])
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const handleUnauthorized = () => { setUser(null) }
+    window.addEventListener('adalazamat:unauthorized', handleUnauthorized)
+    return () => window.removeEventListener('adalazamat:unauthorized', handleUnauthorized)
+  }, [])
+
   const register = useCallback(async (email, password, profile = {}) => {
     setRegistering(true)
     try {

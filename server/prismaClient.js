@@ -1,4 +1,26 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { PrismaClient } from '@prisma/client'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+function resolveSqliteUrl(url) {
+  if (!url) return url
+  if (!url.startsWith('file:')) return url
+  const filePath = url.slice(5)
+  if (!filePath) return url
+  if (path.isAbsolute(filePath)) return url
+  const absolute = path.resolve(__dirname, filePath)
+  const normalized = absolute.replace(/\\/g, '/')
+  return `file:${normalized}`
+}
+
+const originalDatabaseUrl = process.env.DATABASE_URL
+const resolvedDatabaseUrl = resolveSqliteUrl(originalDatabaseUrl)
+if (resolvedDatabaseUrl && resolvedDatabaseUrl !== originalDatabaseUrl) {
+  process.env.DATABASE_URL = resolvedDatabaseUrl
+  console.log('[prisma] Using database', resolvedDatabaseUrl)
+}
 
 let prisma
 let prismaOptions

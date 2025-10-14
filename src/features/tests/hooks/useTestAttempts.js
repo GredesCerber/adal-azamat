@@ -11,39 +11,21 @@ export function useTestAttempts(activeTab, questions, answers, { user, addPassed
   const [saving, setSaving] = useState(false)
   const attemptsCacheRef = useRef({}) // { valueKey: Attempt[] }
 
-  // Initial load of all attempts (once per user)
+  // Reset caches when user changes
   useEffect(() => {
-    let ignore = false
-    async function bootstrap() {
-      if (!user) { attemptsCacheRef.current = {}; setAttempts([]); return }
-      try {
-        const data = await api.getAllTestAttempts()
-        if (ignore) return
-        attemptsCacheRef.current = data.attempts || {}
-        // Normalize missing valueKey
-        Object.keys(attemptsCacheRef.current).forEach(k => {
-          attemptsCacheRef.current[k] = (attemptsCacheRef.current[k] || []).map(a => a.valueKey ? a : { ...a, valueKey: k })
-        })
-        setAttempts(attemptsCacheRef.current[activeTab] || [])
-      } catch (e) {
-        if (!ignore) {
-          setOfflineMode(true)
-          attemptsCacheRef.current = {}
-          setAttempts([])
-        }
-      }
-    }
-    bootstrap()
-    return () => { ignore = true }
-  }, [user, activeTab])
+    attemptsCacheRef.current = {}
+    setAttempts([])
+    setReviewAttempt(null)
+    setOfflineMode(false)
+  }, [user])
 
-  // Load specific tab attempts if not cached
+  // Load attempts for active tab on demand
   useEffect(() => {
-    if (!user) return
+    if (!user) { setAttempts([]); return }
     const cached = attemptsCacheRef.current[activeTab]
     if (cached) { setAttempts(cached); setReviewAttempt(null); return }
     let ignore = false
-    ;(async () => {
+    const load = async () => {
       try {
         const data = await api.getTestAttempts(activeTab)
         if (ignore) return
@@ -52,9 +34,13 @@ export function useTestAttempts(activeTab, questions, answers, { user, addPassed
         setAttempts(list)
         setReviewAttempt(null)
       } catch (e) {
-        if (!ignore) { setOfflineMode(true); setAttempts([]) }
+        if (!ignore) {
+          setOfflineMode(true)
+          setAttempts([])
+        }
       }
-    })()
+    }
+    load()
     return () => { ignore = true }
   }, [activeTab, user])
 

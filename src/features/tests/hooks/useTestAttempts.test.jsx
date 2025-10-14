@@ -5,7 +5,6 @@ import { renderHook, waitFor } from '@testing-library/react'
 vi.mock('../../../api.js', () => {
   return {
     api: {
-      getAllTestAttempts: vi.fn(),
       getTestAttempts: vi.fn(),
       saveTestAttempt: vi.fn(),
     }
@@ -36,10 +35,9 @@ describe('useTestAttempts (smoke)', () => {
   })
 
   it('bootstraps with empty attempts', async () => {
-    api.getAllTestAttempts.mockResolvedValue({ attempts: {} })
     api.getTestAttempts.mockResolvedValue({ attempts: [] })
     const { result } = renderHook(() => useTestAttempts(valueKey, questions, [], { user: { email: 'u@test' }, addPassedTestKey }), { wrapper: wrapperProvider })
-    await waitFor(() => expect(api.getAllTestAttempts).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(api.getTestAttempts).toHaveBeenCalledTimes(1))
     expect(result.current.attempts).toEqual([])
     expect(result.current.offlineMode).toBe(false)
   })
