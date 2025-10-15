@@ -225,26 +225,15 @@ export default function Activities() {
           }
         }
       }
-      if (DEBUG_IFRAME) {
-        // Non-intrusive structured debug
-        console.debug('[Activities][postMessage]', {
-          origin: event.origin,
-          raw: data,
-          parsed: typeof payload === 'object' ? payload : undefined,
-          activeTask,
-        })
-      }
+      // DEBUG logs intentionally removed to avoid console noise in production/dev pages
       const raw = typeof data === 'string' ? data : ''
       const text = raw.toLowerCase()
       const { completed, reasons, score, percentage } = evaluateCompletion(payload, text, raw)
       if (completed) {
-        if (activeTask != null && !isTaskCompleted(activeTask)) {
-          if (DEBUG_IFRAME) console.debug('[Activities][completion-detected]', { activeTask, reasons, score, percentage })
+          if (activeTask != null && !isTaskCompleted(activeTask)) {
           setDetected((prev) => ({ ...prev, [activeTask]: { done: true, score: score ?? percentage, reasons } }))
           markTaskCompleted(activeTask)
         }
-      } else if (DEBUG_IFRAME) {
-        console.debug('[Activities][ignored-event]', { activeTask, reasons, score, percentage })
       }
     } catch {}
   }, [activeTask, allowedOrigins, isTaskCompleted, markTaskCompleted])
@@ -420,22 +409,7 @@ export default function Activities() {
                 <span className="text-green-700 text-sm font-medium">✓ Выполнено корректно</span>
               )}
             </div>
-            {activityMetrics[activeTask] && (
-              <div className="mt-3 text-xs text-slate-600 space-y-1">
-                {activityMetrics[activeTask].lastCheck != null && (
-                  <div>Последнее значение AppChecked: <span className="font-mono text-slate-800">{activityMetrics[activeTask].lastCheck}</span></div>
-                )}
-                {activityMetrics[activeTask].lastFeedback && (
-                  <div>Последний feedback: <span className="font-mono text-emerald-700">{activityMetrics[activeTask].lastFeedback}</span></div>
-                )}
-                {activityMetrics[activeTask].checks?.length > 1 && (
-                  <div className="flex items-center gap-2">
-                    <span>Динамика:</span>
-                    <span className="font-mono truncate max-w-[260px]">{activityMetrics[activeTask].checks.slice(-8).join(' → ')}</span>
-                  </div>
-                )}
-              </div>
-            )}
+            {/* Activity metrics hidden in UI by request */}
             {DEBUG_IFRAME && (
               <div className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-xs space-y-2">
                 <div className="font-semibold text-amber-800 flex items-center justify-between">
@@ -514,95 +488,7 @@ export default function Activities() {
             })}
           </div>
         )}
-        {/* Always-visible lightweight log of recent LearningApps messages */}
-        {(() => {
-          if (!lightLog.length) return null
-          // Parse & compress duplicate consecutive AppChecked with same percent
-          const parsed = []
-          let lastKey = null
-          for (const item of [...lightLog].slice(-80)) { // look at recent 80 only
-            const raw = item.raw || item.preview || ''
-            let type = 'other'
-            let percent = null
-            let code = ''
-            if (/^AppSolved\|/.test(raw)) type = 'solved'
-            else if (/^AppCompleted\|/.test(raw)) type = 'completed'
-            else if (/^AppFeedback\|/.test(raw)) type = 'feedback'
-            else if (/^AppChecked\|/.test(raw)) type = 'checked'
-            else if (/^AppReady/.test(raw)) type = 'ready'
-            else if (/^AppTask\|/.test(raw)) type = 'task'
-            else if (/^AppTitle\|/.test(raw)) type = 'title'
-            // Extract percent for Checked/Completed/Solved patterns (second or third pipe segment typically)
-            const parts = raw.split('|')
-            if (parts.length >= 3 && /^App(Check|Completed|Solved)/.test(parts[0])) {
-              const maybe = parseInt(parts[2], 10)
-              if (!Number.isNaN(maybe)) percent = maybe
-            }
-            if (type === 'checked') {
-              code = `${type}:${percent}`
-              if (code === lastKey) {
-                // increment counter on last entry
-                const last = parsed[parsed.length - 1]
-                if (last) last.repeat = (last.repeat || 1) + 1
-                continue
-              }
-              lastKey = code
-            } else {
-              lastKey = null
-            }
-            parsed.push({ ...item, type, percent, raw })
-          }
-          return (
-            <div className="mt-16">
-              <div className="text-xs font-medium text-slate-600 mb-1 flex items-center gap-2">
-                <span>Последние сообщения LearningApps</span>
-                <span className="text-[10px] text-slate-400">({parsed.length})</span>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-3 text-[11px] max-h-52 overflow-auto space-y-1 font-mono leading-snug">
-                {[...parsed].reverse().map((m,i) => (
-                  <div key={i} className="flex gap-2 items-start">
-                    <span className="text-slate-400 shrink-0">{new Date(m.ts).toLocaleTimeString()}</span>
-                    <span className={[
-                      'px-1 rounded uppercase tracking-wide text-[9px] mt-[2px]',
-                      m.type === 'completed' ? 'bg-emerald-600 text-white' :
-                      m.type === 'solved' ? 'bg-emerald-500 text-white' :
-                      m.type === 'feedback' ? 'bg-indigo-500 text-white' :
-                      m.type === 'checked' ? 'bg-slate-300 text-slate-800' :
-                      m.type === 'ready' ? 'bg-amber-400 text-white' :
-                      m.type === 'task' || m.type === 'title' ? 'bg-sky-400 text-white' : 'bg-slate-200 text-slate-700'
-                    ].join(' ')}>{m.type}{m.percent != null ? ':'+m.percent : ''}{m.repeat ? `×${m.repeat}` : ''}</span>
-                    <span className="text-slate-600 break-all whitespace-pre-wrap flex-1">{m.raw.slice(0, 300)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )
-        })()}
-        {CAPTURE_ALL_MESSAGES && (
-          <div className="mt-14">
-            <details className="rounded-lg border border-slate-200 bg-white p-4 text-xs max-h-72 overflow-auto">
-              <summary className="cursor-pointer select-none font-medium text-slate-700">Отладка сообщений iframe (debug)</summary>
-              <div className="mt-2 space-y-1">
-                {allMessages.length === 0 && <div className="text-slate-500 italic">Нет сообщений</div>}
-                {allMessages.slice().reverse().map((m, idx) => (
-                  <div key={idx} className="font-mono break-all leading-snug">
-                    <span className="text-slate-400">[{new Date(m.ts).toLocaleTimeString()}]</span> {m.origin || '<no-origin>'}: {m.preview}
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  className="mt-2 inline-flex items-center rounded bg-slate-800 text-white px-2 py-1 hover:bg-slate-700"
-                  onClick={() => {
-                    try {
-                      const blob = JSON.stringify(window.__activitiesAllMessages || allMessages, null, 2)
-                      navigator.clipboard.writeText(blob)
-                    } catch {}
-                  }}
-                >Скопировать JSON</button>
-              </div>
-            </details>
-          </div>
-        )}
+        {/* LearningApps messages and debug view hidden by request */}
       </div>
     </WideAuraShell>
   )

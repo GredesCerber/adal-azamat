@@ -1,341 +1,456 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { valuesMeta as valuesMeta, getQuestions } from '../../../data/questions.js'
-import { QuestionBlock, AttemptsList, AttemptReview } from '@features/tests/components'
-import WideAuraShell from '@shared/layout/WideAuraShell.jsx'
-import { FadeIn } from '@shared/ui/FadeIn.jsx'
-import { Sparkline } from '@shared/ui/Sparkline.jsx'
-import { useAuth } from '@shared/context/auth/AuthProvider.jsx'
-import { useProgress } from '@shared/context/progress/ProgressProvider.jsx'
-import { PASS_THRESHOLD } from '@shared/constants/tests.js'
-import { useTestAttempts } from '../hooks/useTestAttempts.js'
+import { useMemo, useRef, useState, useEffect } from "react"
+import { valuesMeta, getQuestions } from "../../../data/questions.js"
+import { QuestionBlock, AttemptsList, AttemptReview } from "@features/tests/components"
+import WideAuraShell from "@shared/layout/WideAuraShell.jsx"
+import { FadeIn } from "@shared/ui/FadeIn.jsx"
+import { Sparkline } from "@shared/ui/Sparkline.jsx"
+import { useAuth } from "@shared/context/auth/AuthProvider.jsx"
+import { useProgress } from "@shared/context/progress/ProgressProvider.jsx"
+import { PASS_THRESHOLD } from "@shared/constants/tests.js"
+import { useTestAttempts } from "../hooks/useTestAttempts.js"
+
+const LAYOUT_WRAP = "-mx-5 md:-mx-8 px-5 md:px-8"
+const CONTENT_CARD = "rounded-3xl bg-white shadow-sm ring-1 ring-slate-200/60"
+const VIEW = {
+  SELECT: "select",
+  IN_PROGRESS: "in-progress",
+  RESULT: "result",
+  REVIEW: "review",
+}
 
 export default function TestsPage() {
-  const STICKY_TOP_OFFSET = 'calc(env(safe-area-inset-top, 0px) + 4rem + 12px)'
-  const STICKY_BOTTOM_OFFSET = 'calc(env(safe-area-inset-bottom, 0px) + 16px)'
   const values = valuesMeta
-  const [activeTab, setActiveTab] = useState(values[0].key)
-  const [testStarted, setTestStarted] = useState(false)
+  const [activeValueKey, setActiveValueKey] = useState(values[0].key)
+  const [view, setView] = useState(VIEW.SELECT)
   const [answers, setAnswers] = useState([])
-  const [showResult, setShowResult] = useState(false)
-  const [unansweredIndex, setUnansweredIndex] = useState(null)
-  const [forceUnansweredHighlight, setForceUnansweredHighlight] = useState(false)
-  // Simplified: no smart affix, just one sticky bar depending on state.
+  const [unansweredIdx, setUnansweredIdx] = useState(null)
+  const [forceHighlight, setForceHighlight] = useState(false)
+  const [resultSummary, setResultSummary] = useState(null)
   const questionRefs = useRef([])
+  const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0)
+
   const { user } = useAuth()
   const { isTestPassed, addPassedTestKey } = useProgress()
-  const questions = useMemo(() => getQuestions(activeTab), [activeTab])
-  const correctCount = useMemo(() => answers.filter((ans, idx) => ans === questions[idx]?.correct).length, [answers, questions])
-  const percent = questions.length ? Math.round((correctCount / questions.length) * 100) : 0
-  const answeredCount = answers.filter(a => a != null).length
+
+  const questions = useMemo(() => getQuestions(activeValueKey), [activeValueKey])
+  const answeredCount = answers.filter(answer => answer != null).length
+  const completionPercent = questions.length ? Math.round((answeredCount / questions.length) * 100) : 0
+  const correctCount = useMemo(
+    () => answers.filter((answer, idx) => answer === questions[idx]?.correct).length,
+    [answers, questions],
+  )
+  const percentScore = questions.length ? Math.round((correctCount / questions.length) * 100) : 0
+  const hasUnanswered = answeredCount < questions.length
 
   const {
     attempts,
     offlineMode,
     reviewAttempt,
     setReviewAttempt,
-    attemptEvents,
-    setAttemptEvents,
     saving,
     percentHistory,
     saveAttempt,
-  } = useTestAttempts(activeTab, questions, answers, { user, addPassedTestKey })
+  } = useTestAttempts(activeValueKey, questions, answers, { user, addPassedTestKey })
 
-  // Debug flags preserved
-  const DEBUG_TESTS = (() => {
+  const currentValue = values.find(value => value.key === activeValueKey)
+
+  const startTest = () => {
+    setAnswers(Array(getQuestions(activeValueKey).length).fill(null))
+    setUnansweredIdx(null)
+    setForceHighlight(false)
+    setResultSummary(null)
+    setView(VIEW.IN_PROGRESS)
+    setReviewAttempt(null)
+    questionRefs.current = []
+  setCurrentQuestionIdx(0)
     try {
-      const qs = new URLSearchParams(window.location.search)
-      if (qs.get('testsDebug') === '0') return false
-      if (qs.has('testsDebug') || qs.get('debugTests') === '1') return true
-      if (window.__TESTS_DEBUG === true) return true
-      if (localStorage.getItem('TESTS_DEBUG') === '1') return true
-      return false
-    } catch { return false }
-  })()
-  useEffect(() => {
-    try {
-      window.__TESTS_DEBUG = DEBUG_TESTS
-      window.__testsToggleDebug = () => {
-        try {
-          const next = !(localStorage.getItem('TESTS_DEBUG') === '1')
-          localStorage.setItem('TESTS_DEBUG', next ? '1' : '0')
-          window.location.reload()
-        } catch {}
-      }
+      window.scrollTo({ top: 0, behavior: "smooth" })
     } catch {}
-  }, [DEBUG_TESTS])
-
-  const handleOption = (qIdx, oIdx) => {
-    const updated = [...answers]
-    updated[qIdx] = oIdx
-    setAnswers(updated)
   }
 
-  const handleFinish = async () => {
-    const firstUnanswered = answers.findIndex(a => a == null)
-    if (firstUnanswered !== -1) {
-      setForceUnansweredHighlight(true)
-      setUnansweredIndex(firstUnanswered)
-      try { questionRefs.current[firstUnanswered]?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } catch {}
+  const finishTest = async () => {
+    const firstEmpty = answers.findIndex(answer => answer == null)
+    if (firstEmpty !== -1) {
+      setForceHighlight(true)
+      setUnansweredIdx(firstEmpty)
+      try {
+        questionRefs.current[firstEmpty]?.scrollIntoView({ behavior: "smooth", block: "center" })
+      } catch {}
       return
     }
-    setForceUnansweredHighlight(false)
-    setUnansweredIndex(null)
-    setShowResult(true)
-    setTestStarted(false)
+
+    setForceHighlight(false)
+    setUnansweredIdx(null)
+    setResultSummary({
+      percent: percentScore,
+      correct: correctCount,
+      total: questions.length,
+      passed: percentScore >= PASS_THRESHOLD,
+    })
+    setView(VIEW.RESULT)
     await saveAttempt()
   }
 
-  const handleRestart = () => {
-    setTestStarted(true)
-    setAnswers(Array(getQuestions(activeTab).length).fill(null))
-    setShowResult(false)
-    setReviewAttempt(null)
-    setUnansweredIndex(null)
-    setForceUnansweredHighlight(false)
-    try { window.scrollTo({ top: 0, behavior: 'smooth' }) } catch {}
+  const restartTest = () => {
+    setAnswers(Array(getQuestions(activeValueKey).length).fill(null))
+    setUnansweredIdx(null)
+    setForceHighlight(false)
+    setResultSummary(null)
+    setView(VIEW.IN_PROGRESS)
+    questionRefs.current = []
+  setCurrentQuestionIdx(0)
+    try {
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    } catch {}
   }
 
-  const handleRepeatSameAttempt = (attempt) => {
-    if (attempt?.valueKey) setActiveTab(attempt.valueKey)
-    setTestStarted(true)
-    const qLen = getQuestions(attempt?.valueKey || activeTab).length
-    setAnswers(Array(qLen).fill(null))
-    setShowResult(false)
+  const handleSelectValue = valueKey => {
+    // Prevent switching tests while one is in progress
+    if (view === VIEW.IN_PROGRESS) return
+    setActiveValueKey(valueKey)
+    setAnswers([])
+    setUnansweredIdx(null)
+    setForceHighlight(false)
+    setResultSummary(null)
+    setView(VIEW.SELECT)
     setReviewAttempt(null)
-    setUnansweredIndex(null)
-    setForceUnansweredHighlight(false)
-    try { window.scrollTo({ top: 0, behavior: 'smooth' }) } catch {}
+    questionRefs.current = []
   }
 
-  // (Removed smart affix IntersectionObserver logic for simplicity)
+  const handleOptionSelect = (questionIdx, optionIdx) => {
+    setAnswers(prev => {
+      const next = [...prev]
+      next[questionIdx] = optionIdx
+      return next
+    })
+    if (unansweredIdx === questionIdx) setUnansweredIdx(null)
+    if (forceHighlight) setForceHighlight(false)
+    setCurrentQuestionIdx(questionIdx)
+  }
+
+  const scrollToQuestion = idx => {
+    try {
+      questionRefs.current[idx]?.scrollIntoView({ behavior: "smooth", block: "center" })
+      setCurrentQuestionIdx(idx)
+    } catch {}
+  }
+
+  const handleGoFirstUnanswered = () => {
+    const targetIdx = answers.findIndex(answer => answer == null)
+    if (targetIdx !== -1) {
+      setUnansweredIdx(targetIdx)
+      setForceHighlight(true)
+      try {
+        questionRefs.current[targetIdx]?.scrollIntoView({ behavior: "smooth", block: "center" })
+        setCurrentQuestionIdx(targetIdx)
+      } catch {}
+    }
+  }
+
+  const handleOpenAttempt = attempt => {
+    setReviewAttempt(attempt)
+    setView(VIEW.REVIEW)
+  }
+
+  const handleCloseReview = () => {
+    setReviewAttempt(null)
+    setView(VIEW.SELECT)
+  }
+
+  const handleRepeatAttempt = attempt => {
+    const valueKey = attempt?.valueKey || activeValueKey
+    setActiveValueKey(valueKey)
+    setAnswers(Array(getQuestions(valueKey).length).fill(null))
+    setUnansweredIdx(null)
+    setForceHighlight(false)
+    setResultSummary(null)
+    setReviewAttempt(null)
+    setView(VIEW.IN_PROGRESS)
+    questionRefs.current = []
+    try {
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    } catch {}
+  }
+
+  const activeView = reviewAttempt ? VIEW.REVIEW : view
+  const stickyTop = "calc(env(safe-area-inset-top, 0px) + 4rem + 12px)"
+  const topBarRef = useRef(null)
+  const measureRef = useRef(null)
+  const [topBarHeight, setTopBarHeight] = useState(0)
+
+  // Use ResizeObserver to keep measured height up-to-date so the fixed top bar doesn't overlap content
+  useEffect(() => {
+    const el = measureRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => {
+      try {
+        const h = el.getBoundingClientRect().height || 0
+        setTopBarHeight(h)
+      } catch (e) {}
+    })
+    ro.observe(el)
+    // initial measure
+    try { setTopBarHeight(el.getBoundingClientRect().height || 0) } catch (e) {}
+    return () => ro.disconnect()
+  }, [view, questions.length])
 
   return (
     <WideAuraShell title="Тесты по ценностям" maxInner="max-w-5xl" topGap="tight">
-      {/* Sticky tab bar (value selector) – top offset matches navbar (h-16). Using top-16 instead of arbitrary bracket class for better Tailwind safelist reliability. */}
-      {!testStarted || showResult ? (
-        <div className="sticky top-16 z-50" style={{ top: STICKY_TOP_OFFSET, marginBottom: '-12px' }}>
-          <div className="-mx-5 md:-mx-8 px-5 md:px-8">
-            <div className="bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/70 border-b rounded-t-[2.5rem]">
-              <nav aria-label="Ценности" role="tablist" className="pt-2 pb-3 px-2 md:px-0">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {values.map((v) => (
-                    <button
-                      key={v.key}
-                      role="tab"
-                      aria-selected={activeTab === v.key}
-                      className={`w-full justify-center text-center leading-snug px-4 py-3 rounded-lg ring-1 transition-colors ${
-                        activeTab === v.key
-                          ? 'ring-green-500 text-green-700 bg-green-50'
-                          : 'ring-transparent text-slate-700 hover:text-green-700 hover:bg-green-50'
-                      }`}
-                      onClick={() => {
-                        setActiveTab(v.key)
-                        setAnswers(Array(getQuestions(v.key).length).fill(null))
-                        setShowResult(false)
-                        setReviewAttempt(null)
-                        setUnansweredIndex(null)
-                        try { window.scrollTo({ top: 0, behavior: 'smooth' }) } catch {}
-                      }}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <span>{v.label}</span>
-                        {isTestPassed(v.key) && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white text-[10px] font-semibold px-2 py-0.5">✓ {PASS_THRESHOLD}%+</span>
-                        )}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </nav>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="sticky top-16 z-50" style={{ top: STICKY_TOP_OFFSET }}>
-          <div className="-mx-5 md:-mx-8 px-5 md:px-8">
-            <div className="bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/70 border-b shadow-sm rounded-t-[2.5rem]">
-              <div className="pt-2 pb-2 px-2 md:px-4 max-w-5xl mx-auto">
-                <ol className="flex flex-wrap gap-2" aria-label="Прогресс по вопросам">
-                  {questions.map((q, idx) => {
-                    const answered = answers[idx] != null
-                    const isCurrentUnanswered = unansweredIndex === idx
-                    const showCorrectness = showResult
-                    let stateClass = ''
-                    if (showCorrectness) {
-                      if (answers[idx] == null) stateClass = 'bg-slate-100 text-slate-400 border-slate-300'
-                      else if (answers[idx] === q.correct) stateClass = 'bg-green-500 text-white border-green-600 animate-[pop_0.35s_ease]'
-                      else stateClass = 'bg-red-500 text-white border-red-600 animate-[pop_0.35s_ease]'
-                    } else if (answered) stateClass = 'bg-green-500 text-white border-green-600'
-                    else if (isCurrentUnanswered) stateClass = 'bg-yellow-200 text-slate-800 border-yellow-400 ring-2 ring-yellow-400'
-                    else stateClass = 'bg-slate-100 text-slate-500 border-slate-300'
-                    return (
-                      <li key={idx}>
-                        <button
-                          type="button"
-                          onClick={() => { try { questionRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } catch {} }}
-                          className={`w-8 h-8 flex items-center justify-center rounded-full text-xs font-medium border select-none transition-colors duration-300 ease-out focus:outline-none focus:ring-2 focus:ring-green-500 ${stateClass}`}
-                          title={`Вопрос ${idx + 1}`}
-                          aria-label={`Вопрос ${idx + 1}`}
-                        >{idx + 1}</button>
-                      </li>
-                    )
-                  })}
-                </ol>
-                <div className="mt-1 text-[11px] text-slate-600 tracking-tight">Отвечено: {answeredCount}/{questions.length}</div>
-              </div>
-            </div>
-          </div>
-          <style>{`@keyframes pop{0%{transform:scale(.75);opacity:.4}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}`}</style>
-        </div>
-      )}
-      {/* No spacer needed: using sticky (not fixed) so it occupies normal flow under the title */}
-      <div className="mt-6 p-6 bg-white rounded-3xl shadow-sm ring-1 ring-slate-200/60">
-        {offlineMode && (
-          <div className="mb-5 p-3 rounded-lg bg-yellow-50 border border-yellow-300 text-sm text-yellow-800 flex flex-col gap-1">
-            <strong className="font-semibold">Оффлайн режим</strong>
-            <span>Сервер недоступен: попытки не сохраняются и история может быть пустой. Когда соединение восстановится — перезагрузите страницу.</span>
-          </div>
-        )}
-        {questions.length > 0 && !testStarted && (
+      <div className="space-y-8">
+        {activeView !== VIEW.IN_PROGRESS && (
           <>
-            {!showResult && (
-              <div className="flex justify-center mb-6">
-                <button
-                  className="bg-green-600 text-white px-10 py-3 rounded-lg shadow-sm hover:bg-green-700 focus:outline-none focus:ring-4 focus:ring-green-300 text-lg font-medium transition"
-                  onClick={() => { setReviewAttempt(null); setTestStarted(true); setShowResult(false); setAnswers(Array(questions.length).fill(null)) }}
-                >Пройти тест</button>
-              </div>
-            )}
-            {user && attempts.length > 0 && (
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="sr-only">История попыток</h3>
-                  {percentHistory.length > 1 && (
-                    <Sparkline data={percentHistory.slice(-24)} passThreshold={PASS_THRESHOLD} />
+            <section className={LAYOUT_WRAP}>
+              <div className={`${CONTENT_CARD} p-5 sm:p-6`}>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-800">Выбор теста</h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Каждый тест содержит 15 вопросов. Для успешного прохождения необходимо набрать не менее {PASS_THRESHOLD}%.
+                    </p>
+                  </div>
+                  {user && percentHistory.length > 0 && (
+                    <div className="w-full max-w-[220px]">
+                      <Sparkline data={percentHistory.slice(-24)} passThreshold={PASS_THRESHOLD} />
+                    </div>
                   )}
                 </div>
-                <AttemptsList
-                  activeTab={activeTab}
-                  attempts={attempts}
-                  onSelectAttempt={(a) => { setReviewAttempt(a); setTestStarted(false); setShowResult(false) }}
-                />
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {values.map(value => {
+                    const isActive = value.key === activeValueKey
+                    return (
+                      <button
+                        key={value.key}
+                        type="button"
+                        onClick={() => handleSelectValue(value.key)}
+                        aria-disabled={view === VIEW.IN_PROGRESS}
+                        disabled={view === VIEW.IN_PROGRESS}
+                        className={`rounded-xl border px-4 py-3 text-left transition-colors ${
+                          isActive
+                            ? "border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 hover:bg-emerald-50"
+                        }`}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="font-medium leading-snug">{value.label}</span>
+                          {isTestPassed(value.key) && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">✓ {PASS_THRESHOLD}%+</span>
+                          )}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {questions.length === 0 && (
+                  <p className="mt-4 text-sm text-slate-600">Для выбранной ценности пока нет тестовых вопросов.</p>
+                )}
+
+                {questions.length > 0 && (
+                  <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div />
+                    <button
+                      type="button"
+                      onClick={startTest}
+                      className="inline-flex items-center justify-center rounded-full bg-emerald-600 px-8 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400"
+                    >
+                      Начать тест
+                    </button>
+                  </div>
+                )}
               </div>
+            </section>
+
+            {user && attempts.length > 0 && (
+              <section className={LAYOUT_WRAP}>
+                <div className={`${CONTENT_CARD} p-5 sm:p-6`}>
+                  <AttemptsList
+                    activeTab={activeValueKey}
+                    attempts={attempts}
+                    onSelectAttempt={handleOpenAttempt}
+                  />
+                </div>
+              </section>
             )}
           </>
         )}
-        {questions.length > 0 && testStarted && !showResult && (
-          <form onSubmit={e => { e.preventDefault(); handleFinish() }}>
-            <div className="space-y-6">
-              {questions.map((q, idx) => (
-                <FadeIn key={idx} index={idx} as={QuestionBlock}
-                  idx={idx}
-                  question={q}
-                  selected={answers[idx]}
-                  unanswered={unansweredIndex === idx}
-                  forceUnansweredHighlight={forceUnansweredHighlight && answers[idx] == null}
-                  onSelect={handleOption}
-                  qRef={el => (questionRefs.current[idx] = el)} />
-              ))}
+
+        {offlineMode && (
+          <section className={LAYOUT_WRAP}>
+            <div className={`${CONTENT_CARD} border border-yellow-200 bg-yellow-50/90 p-4 text-sm text-yellow-900`}>
+              <p className="font-semibold">Оффлайн режим</p>
+              <p className="mt-1">Сервер временно недоступен. Попытки сохранятся локально и будут отправлены при следующем подключении.</p>
             </div>
-            <div className="flex gap-3 mt-6 mb-4 text-xs">
-              <button type="button" className="px-3 py-1 rounded bg-slate-200 hover:bg-slate-300" onClick={() => {
-                const i = answers.findIndex(a => a == null)
-                if (i !== -1) {
-                  try { questionRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } catch {}
-                  setUnansweredIndex(i)
-                  setForceUnansweredHighlight(true)
-                }
-              }}>К первому неотвеченному</button>
-              <button type="button" className="px-3 py-1 rounded bg-slate-200 hover:bg-slate-300" onClick={() => { try { window.scrollTo({ top: 0, behavior: 'smooth' }) } catch {} }}>Наверх</button>
+          </section>
+        )}
+
+        {activeView === VIEW.IN_PROGRESS && (
+          <div className={LAYOUT_WRAP}>
+            {/* measuring element - invisible but occupies same height as the real top bar */}
+            <div ref={measureRef} className="invisible pointer-events-none">
+              <div className={`${CONTENT_CARD} mx-auto max-w-3xl rounded-3xl rounded-b-lg border border-emerald-100/70 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/75 p-4`}> 
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-sm font-medium text-slate-700">{currentValue?.label}</div>
+                </div>
+                <div className="mt-3 overflow-x-auto overflow-y-hidden py-3">
+                  <ol className="flex gap-3 items-center px-1 justify-center mx-auto" style={{ maxWidth: '820px' }}>
+                    {questions.map((q, idx) => (
+                      <li key={idx}>
+                        <div className="w-9 h-9 rounded-full" />
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+                {/* removed progress fill line - only dots remain */}
+              </div>
             </div>
-            {unansweredIndex != null && (
-              <div className="text-sm text-red-600 mb-3">Ответьте на все вопросы (не отвечен № {unansweredIndex + 1}).</div>
-            )}
-            <div className="sticky z-40" style={{ bottom: STICKY_BOTTOM_OFFSET, marginTop: '-12px' }}>
-              <div className="-mx-5 md:-mx-8 px-5 md:px-8">
-                <div className="bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80 border-t shadow-lg rounded-t-3xl px-3 md:px-0 py-3 flex items-center justify-center gap-4">
-                  <div className="hidden md:flex text-xs text-slate-500">
-                    Отвечено: {answeredCount}/{questions.length}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleFinish}
-                    className={`px-8 md:px-10 py-3 rounded-full text-sm md:text-base font-semibold text-white tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-offset-2 transition-colors shadow-sm ${
-                      answers.some(a => a == null)
-                        ? 'bg-yellow-500 hover:bg-yellow-600 focus-visible:ring-yellow-600'
-                        : 'bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-600'
-                    }`}
-                    title={answers.some(a => a == null) ? 'Ответьте на все вопросы чтобы завершить' : 'Завершить тест'}
-                  >
-                    {answers.some(a => a == null) ? 'Заполните и завершите' : 'Завершить тест'}
-                  </button>
+            <div ref={topBarRef} className="fixed z-40 left-0 right-0 flex justify-center" style={{ top: stickyTop }}>
+              <div className={`${CONTENT_CARD} mx-auto max-w-3xl rounded-3xl rounded-b-lg border border-emerald-100/70 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/75 p-4 shadow-sm`}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-sm font-medium text-slate-700">{currentValue?.label}</div>
+                </div>
+                {/* Dots navigator */}
+                <div className="mt-3 overflow-x-auto overflow-y-hidden py-3">
+                  <ol className="flex gap-3 items-center px-1 justify-center mx-auto" style={{ maxWidth: '820px' }}>
+                    {questions.map((q, idx) => {
+                      const answered = answers[idx] != null
+                      const isCurrent = idx === currentQuestionIdx
+                      // answered -> green, unanswered -> yellow
+                      const baseClass = answered
+                        ? 'bg-emerald-500 border-emerald-600 text-white'
+                        : 'bg-yellow-300 border-yellow-400 text-slate-800'
+                      const focusRing = isCurrent ? 'ring-2 ring-yellow-400' : ''
+                      return (
+                        <li key={idx}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              // navigate and clear forced highlight when user jumps
+                              setForceHighlight(false)
+                              scrollToQuestion(idx)
+                            }}
+                            className={`flex items-center justify-center w-9 h-9 rounded-full border ${baseClass} ${focusRing} transition-transform transform hover:scale-110 focus:outline-none text-sm font-semibold`}
+                            title={`Вопрос ${idx + 1}`}
+                            aria-label={`Перейти к вопросу ${idx + 1}`}
+                          >
+                            {idx + 1}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ol>
                 </div>
               </div>
             </div>
-          </form>
-        )}
-        {questions.length > 0 && showResult && !reviewAttempt && (
-          <div>
-            <FadeIn index={0}>
-              <div className="text-xl font-semibold mb-2">Ваш результат: {percent}%</div>
-              <div className="mb-4">
-                {percent >= PASS_THRESHOLD ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white py-1 px-3 text-xs font-semibold tracking-wide shadow-sm">✓ Тест пройден (≥ {PASS_THRESHOLD}%)</span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-red-600 text-white py-1 px-3 text-xs font-semibold tracking-wide shadow-sm">✕ Недостаточно (нужно ≥ {PASS_THRESHOLD}%)</span>
-                )}
-              </div>
-              <div className="mb-4">Правильных ответов: {correctCount} из {questions.length}</div>
-            </FadeIn>
-            <div className="mb-6 space-y-3">
-              {questions.map((q, idx) => {
-                const userAns = answers[idx]
-                const isCorrect = userAns === q.correct
-                return (
-                  <FadeIn key={idx} index={idx + 1}>
-                    <div className={`p-3 rounded border ${isCorrect ? 'border-green-300 bg-green-50' : 'border-red-300 bg-red-50'}`}>
-                      <div className="font-medium mb-1">{idx + 1}. {q.q}</div>
-                      <div className="text-sm mb-1">Ваш ответ: {userAns != null ? q.options[userAns] : '—'}</div>
-                      {!isCorrect && <div className="text-sm">Правильный ответ: {q.options[q.correct]}</div>}
-                    </div>
-                  </FadeIn>
-                )
-              })}
-            </div>
-            <button className="bg-gray-300 text-black px-4 py-2 rounded hover:bg-gray-400" onClick={handleRestart}>Повторить тест</button>
-            {saving && <div className="text-xs text-slate-500 mt-2">Сохранение...</div>}
           </div>
-        )}
-        {reviewAttempt && (
-          <AttemptReview
-            attempt={reviewAttempt}
-            questions={questions}
-            onClose={() => setReviewAttempt(null)}
-            onRepeat={handleRepeatSameAttempt}
-          />
-        )}
-        {questions.length === 0 && <div><p>Тест для этой ценности пока не добавлен.</p></div>}
+  )}
+
+        <section className={LAYOUT_WRAP}>
+          <div className={`${CONTENT_CARD} p-5 sm:p-6`}>
+            {activeView === VIEW.IN_PROGRESS && (
+              <form
+                onSubmit={event => {
+                  event.preventDefault()
+                  finishTest()
+                }}
+                className="space-y-6 pb-8"
+              >
+                {questions.map((question, idx) => (
+                  <FadeIn
+                    key={idx}
+                    as={QuestionBlock}
+                    index={idx}
+                    idx={idx}
+                    question={question}
+                    selected={answers[idx]}
+                    unanswered={unansweredIdx === idx}
+                    forceUnansweredHighlight={forceHighlight && answers[idx] == null}
+                    onSelect={handleOptionSelect}
+                    qRef={element => (questionRefs.current[idx] = element)}
+                  />
+                ))}
+                {/* finish button: rendered in-flow after the questions */}
+                <div className="mt-6 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={finishTest}
+                    disabled={saving}
+                    aria-live="polite"
+                    className={`inline-flex items-center justify-center rounded-full px-8 py-2 text-sm font-semibold text-white shadow-sm transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400 disabled:cursor-not-allowed ${hasUnanswered ? 'bg-amber-500 hover:bg-amber-600' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                  >
+                    {saving ? "Сохраняем..." : "Завершить тест"}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {activeView === VIEW.RESULT && resultSummary && (
+              <ResultSummary
+                summary={resultSummary}
+                onGoReview={() => setView(VIEW.REVIEW)}
+                onRestart={restartTest}
+                onSelectAnother={() => setView(VIEW.SELECT)}
+              />
+            )}
+
+            {activeView === VIEW.REVIEW && reviewAttempt && (
+              <AttemptReview
+                attempt={reviewAttempt}
+                questions={getQuestions(reviewAttempt.valueKey)}
+                onClose={handleCloseReview}
+                onRepeat={() => handleRepeatAttempt(reviewAttempt)}
+              />
+            )}
+          </div>
+        </section>
       </div>
-      {attemptEvents.length > 0 && (
-        <div className="mt-10 mb-16">
-          <div className="text-xs font-medium text-slate-600 mb-1 flex items-center gap-2">
-            <span>Журнал попыток (порог {PASS_THRESHOLD}%)</span>
-            <button type="button" onClick={() => { try { navigator.clipboard.writeText(JSON.stringify(attemptEvents, null, 2)) } catch {} }} className="text-[10px] px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Скопировать JSON</button>
-            <button type="button" onClick={() => setAttemptEvents([])} className="text-[10px] px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Очистить</button>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-3 text-[11px] max-h-60 overflow-auto space-y-1 font-mono leading-snug">
-            {[...attemptEvents].slice().reverse().map((ev,i) => (
-              <div key={i} className="flex gap-3 items-center">
-                <span className="text-slate-400 shrink-0">{new Date(ev.ts).toLocaleTimeString()}</span>
-                <span className={['px-1 rounded text-[9px] uppercase tracking-wide', ev.passed ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'].join(' ')}>{ev.passed ? 'PASS' : 'FAIL'}</span>
-                <span className="text-slate-700">{ev.percent}% ({ev.correct}/{ev.total}) • {ev.valueKey}</span>
-                <span className="text-slate-400">#{ev.id}</span>
-              </div>
-            ))}
-          </div>
-          {DEBUG_TESTS && <div className="mt-2 text-[10px] text-slate-500">Toggle: window.__testsToggleDebug()</div>}
-        </div>
-      )}
+
     </WideAuraShell>
+  )
+}
+
+function ResultSummary({ summary, onGoReview, onRestart, onSelectAnother }) {
+  const { percent, correct, total, passed } = summary
+
+  return (
+    <div className="space-y-6">
+  <div className="rounded-3xl border border-slate-200 bg-slate-50 p-6 text-center">
+        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ваш результат</div>
+        <div className="mt-4 text-5xl font-semibold text-slate-800">{percent}%</div>
+        <div className="mt-1 text-sm text-slate-600">
+          Правильных ответов {correct} из {total}. Проходной балл — {PASS_THRESHOLD}%.
+        </div>
+        <div
+          className={`mt-4 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold ${
+            passed ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"
+          }`}
+        >
+          {passed ? "Тест пройден!" : "Недостаточно баллов"}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={onGoReview}
+          className="rounded-2xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:text-emerald-700"
+        >
+          Просмотреть попытку
+        </button>
+        <button
+          type="button"
+          onClick={onRestart}
+          className="rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400"
+        >
+          Пройти ещё раз
+        </button>
+        <button
+          type="button"
+          onClick={onSelectAnother}
+          className="rounded-2xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-300 hover:text-emerald-700"
+        >
+          Выбрать другой тест
+        </button>
+      </div>
+    </div>
   )
 }
