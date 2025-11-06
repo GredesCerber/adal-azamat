@@ -15,7 +15,14 @@ function resolveSqliteUrl(url) {
   return `file:${normalized}`
 }
 
-const originalDatabaseUrl = process.env.DATABASE_URL
+// Normalize and defensively strip surrounding quotes in case .env values include them
+let rawDatabaseUrl = process.env.DATABASE_URL || ''
+if (!rawDatabaseUrl) {
+  rawDatabaseUrl = 'file:./prisma/dev.db'
+  process.env.DATABASE_URL = rawDatabaseUrl
+  console.warn('[prisma] DATABASE_URL missing, defaulting to file:./prisma/dev.db')
+}
+const originalDatabaseUrl = rawDatabaseUrl.trim().replace(/^\"(.*)\"$/, '$1').replace(/^\'(.*)\'$/, '$1')
 const resolvedDatabaseUrl = resolveSqliteUrl(originalDatabaseUrl)
 if (resolvedDatabaseUrl && resolvedDatabaseUrl !== originalDatabaseUrl) {
   process.env.DATABASE_URL = resolvedDatabaseUrl

@@ -50,8 +50,21 @@ await initProgressStore()
 
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin) return cb(null, true) // non-browser or same origin
-    if (!ALLOWED_ORIGINS.length || ALLOWED_ORIGINS.includes(origin)) return cb(null, true)
+    // No origin -> non-browser or same-origin request (allow)
+    if (!origin) return cb(null, true)
+
+    // Exact match against configured allowed origins
+    if (ALLOWED_ORIGINS.length && ALLOWED_ORIGINS.includes(origin)) return cb(null, true)
+
+    // Developer hosts commonly use localhost or 127.0.0.1 — allow these origins to make local testing easier.
+    // This is deliberately permissive for local development and common dev ports.
+    try {
+      const isLocalhost = /^(https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(origin)
+      if (isLocalhost) return cb(null, true)
+    } catch (e) { /* ignore regex issues */ }
+
+    // Not allowed
+    console.error('[ERROR] CORS blocked for origin', origin)
     return cb(new Error('CORS blocked'))
   },
   credentials: false,
