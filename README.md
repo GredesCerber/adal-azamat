@@ -190,6 +190,13 @@ npm run test:ui
 
 Серверные тесты (`npm run test:server`) автоматически вызывают `npm run pretest:server`, чтобы перед прогоном обновить Prisma клиент. При CI или ручном запуске отдельной подсистемы достаточно выполнить одну команду `npm run test:server`.
 
+### Быстрый чеклист деплоя (pm2 + nginx)
+- **Env**: заполните `.env` и `server/.env` (см. примеры рядом) перед билдом/запуском.
+- **Сборка**: `npm install`, `npm run server:install`, `npm run build`, затем при необходимости `cp -r dist server/public`.
+- **pm2**: `pm2 start ecosystem.config.cjs --env production`, затем `pm2 save` и `pm2 startup`.
+- **Nginx**: используйте шаблон `deploy/nginx.conf.example`, замените `server_name` и `root`, активируйте и выполните `nginx -t && systemctl reload nginx`.
+- **Проверка**: `curl http://127.0.0.1:4510/health`, `pm2 logs adal-api`, `curl http://your-domain/api/tests/meta`.
+
 Расширение покрытия: можно добавить тесты компонентов (`AttemptReview`, `QuestionBlock`) через `@testing-library/react`.
 
 ### Очистка временных директорий
