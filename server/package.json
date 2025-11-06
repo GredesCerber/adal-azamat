@@ -5,8 +5,8 @@
   "main": "index.js",
   "license": "MIT",
   "scripts": {
-    "dev": "node index.js",
     "start": "node index.js",
+    "dev": "node index.js",
     "lint": "eslint . --ext .js,.mjs",
     "prisma:generate": "prisma generate --schema prisma/schema.sqlite.prisma",
     "prisma:push": "prisma db push --schema prisma/schema.sqlite.prisma",
