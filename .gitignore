@@ -48,6 +48,11 @@ coverage/
 .env
 .env.local
 .env.*.local
+.env.production
+.env.deploy
+server/.env
+server/.env.production
+server/.env.deploy
 
 # TypeScript build cache
 *.tsbuildinfo
