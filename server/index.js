@@ -123,7 +123,9 @@ app.use((err, _req, res, _next) => {
 })
 
 
-app.listen(PORT, '127.0.0.1', () => {
-  logStartup({ questionBanks: Object.keys(QUESTION_KEYS).length })
-  console.log(`API listening on http://127.0.0.1:${PORT}`)
+const HOST = process.env.HOST || '0.0.0.0'
+
+app.listen(PORT, HOST, () => {
+  logStartup({ questionBanks: Object.keys(QUESTION_KEYS).length, host: HOST })
+  console.log(`API listening on http://${HOST}:${PORT}`)
 })
