@@ -23,6 +23,8 @@ import { QUESTION_KEYS } from './questions.js'
 import { getPrisma } from './prismaClient.js'
 
 const app = express()
+app.disable('x-powered-by')
+app.set('etag', false)
 // Response compression (gzip by default) for JSON & text; PDF route will stream already compressed enough
 app.use(compression({ filter: (req, res) => {
   // Skip if already encoded or small
@@ -69,6 +71,14 @@ app.use(cors({
   },
   credentials: false,
 }))
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
+    res.setHeader('Pragma', 'no-cache')
+    res.removeHeader('Last-Modified')
+  }
+  next()
+})
 app.use(express.json())
 // Lightweight static caching headers for immutable assets (served by frontend server / reverse proxy in prod)
 app.use((req, res, next) => {
