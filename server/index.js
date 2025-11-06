@@ -89,7 +89,11 @@ function authMiddleware(req, res, next) {
 registerAuthRoutes(app, { JWT_SECRET, allowedDomains, authMiddleware })
 registerProgressRoutes(app, { authMiddleware, getProgress: psGetProgress, updateProgress: psUpdateProgress })
 
-// Basic health endpoint
+// Basic health endpoints (non-prefixed + /api for backwards compatibility)
+app.get('/health', (_req, res) => {
+  res.json({ ok: true, time: new Date().toISOString() })
+})
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, time: new Date().toISOString() })
 })
