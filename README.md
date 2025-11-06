@@ -8,229 +8,262 @@
 - Регистрация и вход (email + пароль), ввод ФИО на регистрации
 - Отслеживание прогресса по заданиям, кнопка «Продолжить с последнего места»
 - Генерация сертификата (PDF) после выполнения всех заданий (с ФИО и email)
-- Опциональный Node/Express бэкенд (JWT, bcrypt, Prisma/SQLite) для серверного хранения пользователей/прогресса и выдачи PDF-сертификата
+- Node/Express бэкенд (JWT, bcrypt, Prisma/SQLite) для серверного хранения пользователей/прогресса и выдачи PDF-сертификата
 
-Удалено при оптимизации (упрощение кода / снижение зависимостей):
-- Система новостей и ключевых тезисов (news / keyTheses)
-- Динамическая генерация фавиконок (скрипт + sharp) — теперь используются статические PNG/SVG
-- Компоненты: LiteYouTube, ValueGallery, KeyTheses, KeywordNewsStrip
+## Структура проекта
+
+```
+/
+├── client/              # Frontend (React + Vite)
+│   ├── src/             # Исходники React приложения
+│   ├── public/          # Статические файлы
+│   ├── dist/            # Production сборка (генерируется)
+│   ├── package.json     # Зависимости клиента
+│   └── vite.config.js   # Конфигурация Vite
+├── server/              # Backend (Express + Prisma)
+│   ├── prisma/          # Prisma схема и база данных
+│   │   ├── schema.sqlite.prisma
+│   │   └── dev.db       # SQLite база (генерируется)
+│   ├── routes/          # API маршруты
+│   ├── package.json     # Зависимости сервера
+│   └── index.js         # Точка входа сервера
+├── .env                 # Единый файл конфигурации
+├── ecosystem.config.cjs # Конфигурация PM2
+└── package.json         # Root-level скрипты
+```
+
+## Быстрый старт
+
+### 1. Установка зависимостей
+
+```bash
+npm run install:all
+```
+
+Эта команда установит зависимости для root, client и server.
+
+### 2. Конфигурация
+
+Создайте файл `.env` в корне проекта (используйте `.env.example` как шаблон):
+
+```env
+# Frontend configuration
+VITE_PORT=5210
+VITE_API_URL="http://server.example.com/api"
+VITE_PUBLIC_PATH="/"
+VITE_API_PROXY_TARGET=http://127.0.0.1:4510
+
+# Server configuration
+PORT=4510
+HOST=0.0.0.0
+JWT_SECRET="<<<REPLACE_WITH_SECRET>>>"
+DATABASE_URL="file:./prisma/dev.db"
+NODE_ENV=production
+TOTAL_TASKS=5
+ALLOWED_DOMAINS=gmail.com,mail.ru
+ALLOWED_ORIGINS="http://server.example.com:5210,http://server.example.com"
+```
+
+**ВАЖНО**: Замените `<<<REPLACE_WITH_SECRET>>>` на длинный случайный ключ!
+
+### 3. Инициализация базы данных
+
+```bash
+npm run server:prisma:generate
+npm run server:prisma:push
+```
+
+### 4. Разработка
+
+Запуск клиента и сервера параллельно:
+
+```bash
+npm run dev:all
+```
+
+Или запускайте отдельно:
+- Только клиент: `npm run dev`
+- Только сервер: `npm --prefix server run dev`
+
+## Production деплой
+
+### Сборка
+
+```bash
+# Собрать frontend
+npm run build
+
+# Проверить, что database готова
+npm run server:prisma:push
+```
+
+### Запуск с PM2
+
+```bash
+# Установить PM2 глобально (если еще не установлен)
+npm install -g pm2 serve
+
+# Запустить приложение
+npm run start:pm2
+
+# Проверить статус
+pm2 status
+
+# Просмотр логов
+pm2 logs
+
+# Перезапуск
+pm2 restart all
+
+# Остановка
+pm2 stop all
+```
+
+### Автозапуск PM2 при загрузке системы
+
+```bash
+pm2 startup
+# Выполните команду, которую выведет PM2
+pm2 save
+```
 
 ## Скрипты
-- `npm run dev` — запуск в режиме разработки
-- `npm run build` — сборка
-- `npm run preview` — предпросмотр прод-сборки
-- `npm run dev:all` — параллельный запуск API (порт 4510) + клиента (Vite, порт 5210) в режиме разработки. Это НЕ прод-сборка.
-- `npm run preview:prod` — полная локальная проверка: сборка + предпросмотр
-- `npm run analyze` — сборка с отчётом по бандлу (откроет stats в браузере)
-- `npm test` — прогон юнит‑тестов (Vitest, без watch)
-- `npm run test:ui` — интерактивный режим (watch)
-- `npm run pretest:server` — принудительно пересоздаёт Prisma клиент (обычно не требуется)
- 
-Бэкенд (опционально):
-- `npm run server:dev` — запустить локальный API (порт 4510)
-- `npm run server:start` — старт API в прод-режиме
-- `npm run dev:full` — то же, что `dev:all` (клиент + API вместе)
 
-## Стек
-- React 18
-- Vite 5
-- React Router 6
-- Tailwind CSS 3
-5. Продакшн-сборка: `npm run build` (артефакты появятся в `dist/`)
+### Root-level
 
-### Подготовка к продакшен-развёртыванию
-- Выполните `npm run build`, чтобы собрать SPA в каталог `dist/`.
-- Установите зависимости сервера: `npm run server:install` (на проде достаточно один раз, можно с `--omit=dev`).
-- Настройте фронтенд-статик (Nginx, Caddy или другой сервер) на раздачу `dist/` и проксируйте `/api` на `http://127.0.0.1:4510`.
-- Запускайте API в проде командой `npm run server:start` после задания переменных окружения (`PORT`, `JWT_SECRET`, `DATABASE_URL`, `VITE_API_URL` в клиентском `.env`).
+- `npm run install:all` — установить все зависимости (root, client, server)
+- `npm run build` — собрать клиент в `client/dist/`
+- `npm run dev` — запуск dev-сервера клиента
+- `npm run dev:all` — параллельный запуск клиента и API
+- `npm test` — запуск всех тестов
+- `npm run lint` — проверка кода
+- `npm run server:prisma:generate` — генерация Prisma клиента
+- `npm run server:prisma:push` — создание/обновление базы данных
+- `npm run start:pm2` — запуск production с PM2
 
-`dev-server.js` при `npm run dev:all` следит, чтобы порт 5210 был свободен, и аккуратно перезапускает фронтенд + бэкенд при сбоях.
-1. Установите зависимости: `npm install`
-2. Разработка: `npm run dev`
-3. Быстрый dev c API: `npm run dev:all`
-4. Прод-предпросмотр: `npm run preview:prod`
+### Client (в директории /client)
 
-### Анализ бандла (Windows PowerShell)
-- `npm run analyze`
+- `npm run dev` — dev-сервер (Vite)
+- `npm run build` — production сборка
+- `npm run preview` — предпросмотр production сборки
+- `npm run lint` — проверка CSS
+- `npm test` — тесты клиента
 
-Будет создан отчёт `dist/stats.html` и автоматически открыт.
+### Server (в директории /server)
 
-## Оптимизации
-- Разделение кода по маршрутам (React.lazy + Suspense)
-- Предзагрузка чанков по наведению в `Navbar` (prefetch)
-- Настроено разделение vendor-бандлов (`vendor-react`, `vendor-router`)
-- Предсжатие ассетов (gzip + brotli) при билде
-- Улучшенные имена файлов для кэширования
-- (Ранее был lazy YouTube компонент — удалён как неиспользуемый)
-- Tailwind: добавлены брендовые цвета, корректные пути для purge
-- Vite: выключен polyfill modulePreload, удалены console/debugger из прод-сборки, inline мелких ассетов
-- Удалены client-side jsPDF fallback и pdfkit (только один путь генерации через сервер + шаблон)
-- Лишние зависимости и дублирующие папки очищены
+- `npm run start` — запуск API
+- `npm run dev` — dev режим API
+- `npm run prisma:generate` — генерация Prisma клиента
+- `npm run prisma:push` — обновление БД
+- `npm run db:migrate-json` — миграция из старых JSON файлов
 
-Результат сборки (пример): React-чанк ~138 kB (gzip ~44 kB), маршруты по 0.4–2.4 kB (gzip).
+## Проверка работоспособности
 
-## Ассеты и иконки
-- Логотип: `public/logo.svg`, фавикон: `public/favicon.svg`.
-- PNG-иконки теперь статические (скрипт генерации и зависимость удалены). Для обновления — замените файлы в `public/`.
-- Статические файлы кладите в `public/` и обращайтесь по пути `/имя-файла.ext`.
+После деплоя проверьте:
 
-## Сертификат
-- Страница: `/certificate` (доступна после входа)
-- Генерация PDF теперь выполняется только на сервере (pdf-lib + шаблон). Клиентский jsPDF fallback удалён для упрощения.
- 
-## Бэкенд (опционально)
-В проект добавлен минимальный сервер на Express: JWT-аутентификация, хэш паролей через bcrypt, хранение в SQLite через Prisma (`server/prisma/dev.db` по умолчанию), синхронизация прогресса и серверная выдача PDF-сертификата. Скрипт `server/migrate-json-to-sqlite.js` позволяет импортировать старые JSON-дампы из `server/data` (см. `server/README-MIGRATE-SQLITE.md`).
+```bash
+# Проверка PM2 статуса
+pm2 status
 
-Запуск:
-1) Установка зависимостей сервера (из корня проекта):
-	- PowerShell: `npm --prefix server install`
-2) Скопируйте `server/.env.example` → `server/.env` и при необходимости измените:
-	- `PORT=4510`
-	- `JWT_SECRET=случайный-длинный-ключ`
-	- `TOTAL_TASKS=5`
-	- `ALLOWED_DOMAINS=gmail.com,mail.ru`
-	- `ALLOWED_ORIGINS=http://localhost:5210`
-	- `NODE_ENV=development`
-3) Запуск разработки сразу с бэкендом: `npm run dev:all`
+# Проверка портов
+ss -ltnp | grep :4510
+ss -ltnp | grep :5210
 
-Если API уже запущен на порту 4510, `dev:all` просто подключится к нему (скрипт проверяет занятость порта и не перезапускает процесс).
+# Проверка API здоровья
+curl -i http://127.0.0.1:4510/api/health
 
-Vite в режиме разработки проксирует `/api` на `http://localhost:4510`.
-Для продакшена укажите переменную окружения `VITE_API_URL` — тогда фронтенд будет ходить на ваш API.
+# Проверка фронтенда
+curl -I http://localhost:5210/
 
-API (основные):
-- Auth:
-	- `POST /api/auth/register` `{ email, password, firstName?, lastName?, patronymic?, fullName? }`
-	- `POST /api/auth/login` `{ email, password }`
-	- `GET /api/me`
-	- Прогресс:
-	- `GET /api/progress`
-	- `POST /api/progress` `{ completedTaskIds, lastPath }`
-- Тесты:
-	- `GET /api/tests/meta` — список значений и количество вопросов
-	- `POST /api/tests/attempts/:valueKey` `{ answers: number[] }` — все ответы обязательны
-	- `GET /api/tests/attempts/:valueKey` — попытки по ценности
-	- `GET /api/tests/attempts/:valueKey/:id` — конкретная попытка
-	- `GET /api/tests/attempts` — все попытки пользователя сгруппированы по valueKey
-	- `GET /api/tests/stats` — агрегированная статистика (bestPercent, lastPercent, attempts)
-- Сертификат:
-	- `GET /api/certificate` (PDF при выполненных заданиях)
-	- `GET /api/certificate/preview` (PDF превью в любой момент)
+# Проверка базы данных
+ls -l server/prisma/dev.db
+sqlite3 server/prisma/dev.db 'SELECT name FROM sqlite_master WHERE type="table" LIMIT 20;'
+```
+
+## API Endpoints
+
+### Аутентификация
+- `POST /api/auth/register` — регистрация `{ email, password, fullName }`
+- `POST /api/auth/login` — вход `{ email, password }`
+- `GET /api/me` — информация о пользователе
+
+### Прогресс
+- `GET /api/progress` — получить прогресс
+- `POST /api/progress` — обновить прогресс `{ completedTaskIds, lastPath }`
+
+### Тесты
+- `GET /api/tests/meta` — метаданные тестов
+- `POST /api/tests/attempts/:valueKey` — отправить попытку `{ answers: number[] }`
+- `GET /api/tests/attempts/:valueKey` — получить попытки по ключу
+- `GET /api/tests/stats` — статистика
+
+### Сертификат
+- `GET /api/certificate` — получить сертификат (PDF)
+- `GET /api/certificate/preview` — превью сертификата
 
 Все защищённые маршруты требуют заголовок `Authorization: Bearer <JWT>`.
 
-Безопасность:
-- Пароли хэшируются (bcryptjs), JWT с экспирацией 7d.
-- Ограничение доменов email (переменная `ALLOWED_DOMAINS`).
-- Сообщения об ошибках аутентификации локализованы на русский (`Неверный формат email`, `Email уже зарегистрирован`, `Пользователь не найден`, `Неправильный пароль`).
-- Валидация email/пароля, длины массива ответов, whitelist valueKey.
-- Централизованный error handler + 404.
-- Простая in-memory защита частоты (rate limit) для auth и attempts.
-- Для продакшена: использовать внешний rate limiter/redis + ограничить CORS.
- - Переменная `ALLOWED_ORIGINS` управляет CORS-доступом (пусто = разрешить все). Ошибка CORS возвращается как 500 с текстом "CORS blocked" в dev.
- 
-## Безопасность (демо-режим)
-- Пользователи и прогресс хранятся в `localStorage`, пароли хэшируются WebCrypto (SHA-256). Это демо без сервера, не для продакшена.
-- Для реального запуска нужен бэкенд: БД пользователей, безопасные хэши (bcrypt/scrypt/argon2), токены/сессии, API прогресса, серверная генерация сертификатов.
+## Стек технологий
 
-### Security Notes / Ограничения демо
-- "Demo" режим (без `VITE_API_URL`) НЕ предназначен для боевого использования: отсутствует защита от брут‑форса, нет серверной валидации имен, данные легко изменяемы пользователем в DevTools.
-- Локальные пароли не совместимы с серверными (формат отличается: demo = SHA-256 + salt в localStorage, сервер = bcrypt). Переход на сервер не мигрирует локальные хэши.
-- Глобальная обработка 401: при получении ответа 401 фронтенд очищает `adalazamat.session` и диспатчит событие `adalazamat:unauthorized` (можно подписаться и выполнить редирект на `/login`).
-	```js
-	window.addEventListener('adalazamat:unauthorized', () => {
-		// window.location.href = '/login'
-	})
-	```
-- Рекомендуется в продакшене: включить строгий список доменов `ALLOWED_DOMAINS`, ограничить `ALLOWED_ORIGINS`, добавить внешний rate limiter и хранить секреты вне репозитория.
-- Attempt IDs теперь `nanoid(8)` (были инкрементные числа) — снижает предсказуемость.
-
-## Траблшутинг
-- Порт занят при `npm run dev`: добавьте `--port 5210` или закройте другой dev-сервер.
-- Пустая страница при открытии `dist` из файловой системы: используйте `npm run preview` (нужен веб-сервер).
-
-## О проекте
-«AdalAzamat» — платформа для онлайн-курса по ценностному воспитанию с разделами: Главная, Ценности,
-Интерактивные задания, Тесты, О проекте. Минималистичный дизайн: белый фон, синий/изумрудный акцент,
-адаптивная верстка для телефона и ПК.
-
-## Environment / Переменные окружения
-| Переменная | Назначение | Пример |
-|-----------|------------|--------|
-| PORT | Порт API сервера | 4510 |
-| JWT_SECRET | Подпись JWT | длинная_строка |
-| TOTAL_TASKS | Кол-во задач для сертификата | 5 |
-| ALLOWED_DOMAINS | Разрешённые домены email | gmail.com,mail.ru |
-| ALLOWED_ORIGINS | CORS | http://localhost:5210 |
-| VITE_API_URL | URL API в проде (если фронт отдельно) | https://api.example.com |
-Если `VITE_API_URL` не задана — в dev используется прокси `/api` → `localhost:4510`.
+- **Frontend**: React 18, Vite 5, React Router 6, Tailwind CSS 3
+- **Backend**: Node.js, Express, Prisma, SQLite
+- **Deployment**: PM2, serve
 
 ## Требования
-- Node.js >= 20 (ветка LTS 2024)
+
+- Node.js >= 20
 - npm >= 9
+- PM2 (для production)
 
-## Тесты
-Юнит‑тесты покрывают критичную бизнес‑логику:
+## Безопасность
 
-- `server/__tests__/attemptsStore.test.mjs` — добавление и извлечение попыток тестов (инкремент id, расчёт результата)
-- `server/__tests__/progressStore.test.mjs` — мердж прогресса без дубликатов, обновление `lastPath`
-- `src/__tests__/api.test.js` — обёртка `api`: установка заголовка Authorization, обработка ошибок и незапакованного текста
+- Пароли хэшируются через bcryptjs
+- JWT токены с экспирацией 7 дней
+- Ограничение доменов email через `ALLOWED_DOMAINS`
+- CORS защита через `ALLOWED_ORIGINS`
+- Rate limiting на критичных эндпоинтах
 
-Запуск:
+**Рекомендации для production**:
+- Используйте сильный `JWT_SECRET` (минимум 32 символа)
+- Настройте строгий список `ALLOWED_ORIGINS`
+- Используйте HTTPS
+- Настройте внешний rate limiter (nginx/redis)
+- Регулярно обновляйте зависимости
 
-```
-npm test
-```
+## Траблшутинг
 
-Для режима наблюдения:
-
-```
-npm run test:ui
-```
-
-Серверные тесты (`npm run test:server`) автоматически вызывают `npm run pretest:server`, чтобы перед прогоном обновить Prisma клиент. При CI или ручном запуске отдельной подсистемы достаточно выполнить одну команду `npm run test:server`.
-
-### Быстрый чеклист деплоя (pm2 + nginx)
-- **Env**: заполните `.env` и `server/.env` (см. примеры рядом) перед билдом/запуском.
-- **Сборка**: `npm install`, `npm run server:install`, `npm run build`, затем при необходимости `cp -r dist server/public`.
-- **pm2**: `pm2 start ecosystem.config.cjs --env production`, затем `pm2 save` и `pm2 startup`.
-- **Nginx**: используйте шаблон `deploy/nginx.conf.example`, замените `server_name` и `root`, активируйте и выполните `nginx -t && systemctl reload nginx`.
-- **Проверка**: `curl http://127.0.0.1:4510/health`, `pm2 logs adal-api`, `curl http://your-domain/api/tests/meta`.
-
-Расширение покрытия: можно добавить тесты компонентов (`AttemptReview`, `QuestionBlock`) через `@testing-library/react`.
-
-### Очистка временных директорий
-Временные каталоги (`tmp-*`, служебные директории для тестов) и содержимое `tmp/` автоматически удаляются после прогона тестов.
-
-Скрипты:
-```
-npm run clean:tmp       # удалить временные каталоги
-npm run clean:tmp:dry   # показать что будет удалено (DRY_RUN)
+### Порт занят
+Измените порт в `.env`:
+```env
+VITE_PORT=5211
+PORT=4511
 ```
 
-Переменные окружения:
-| Переменная | Значение | Поведение |
-|------------|----------|-----------|
-| DRY_RUN | true | Только лог, без удаления |
-| KEEP_LOGS | true | Сохраняет *.log файлы внутри `tmp/` |
+### База данных не создаётся
+Проверьте права доступа и убедитесь, что директория `server/prisma/` существует:
+```bash
+mkdir -p server/prisma
+npm run server:prisma:push
+```
 
-Автоматически вызывается через `posttest` хук (см. `package.json`).
+### PM2 не запускается
+Проверьте логи:
+```bash
+pm2 logs
+```
 
-### Автоматический прогон в CI
-Каждый push / pull request в ветку `main` запускает GitHub Actions workflow (`.github/workflows/tests.yml`). Если тесты падают — Pull Request помечается красным, мердж блокируется до исправления.
+Убедитесь, что `.env` файл существует и корректно заполнен.
+
+### Frontend не может подключиться к API
+В dev режиме убедитесь, что API запущен на порту 4510. В production проверьте, что `VITE_API_URL` указывает на правильный адрес API.
 
 ## Лицензия
-Проект распространяется по лицензии MIT (см. `LICENSE`).
 
-## Совместная разработка
-- Создайте ветку: `feature/имя-задачи`
-- Делайте коммиты с понятными сообщениями: `feat: ...`, `fix: ...`
-- Пушьте ветку и открывайте Pull Request в `main` для ревью
+MIT (см. `LICENSE`)
 
-### Через VS Code (Source Control)
-1) Получить обновления: откройте панель Source Control → меню `…` → `Fetch`/`Pull`.
-2) Переключиться на ветку: клик по названию ветки (внизу слева) → выбрать ветку.
-3) Коммит: проиндексировать изменения (Stage), написать сообщение и нажать Commit.
-4) Push: кнопка `Synchronize Changes` или `…` → `Push`.
-5) PR: установите расширение "GitHub Pull Requests and Issues" → Create Pull Request.
+## Контрибуция
 
+1. Создайте ветку: `git checkout -b feature/название`
+2. Сделайте изменения и коммит: `git commit -m "feat: описание"`
+3. Запушьте: `git push origin feature/название`
+4. Откройте Pull Request
