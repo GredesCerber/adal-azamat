@@ -21,9 +21,10 @@
 - `npm run preview` — предпросмотр прод-сборки
 - `npm run dev:all` — параллельный запуск API (порт 4510) + клиента (Vite, порт 5210) в режиме разработки. Это НЕ прод-сборка.
 - `npm run preview:prod` — полная локальная проверка: сборка + предпросмотр
- - `npm run analyze` — сборка с отчётом по бандлу (откроет stats в браузере)
- - `npm test` — прогон юнит‑тестов (Vitest, без watch)
- - `npm run test:ui` — интерактивный режим (watch)
+- `npm run analyze` — сборка с отчётом по бандлу (откроет stats в браузере)
+- `npm test` — прогон юнит‑тестов (Vitest, без watch)
+- `npm run test:ui` — интерактивный режим (watch)
+- `npm run pretest:server` — принудительно пересоздаёт Prisma клиент (обычно не требуется)
  
 Бэкенд (опционально):
 - `npm run server:dev` — запустить локальный API (порт 4510)
@@ -165,7 +166,7 @@ API (основные):
 Если `VITE_API_URL` не задана — в dev используется прокси `/api` → `localhost:4510`.
 
 ## Требования
-- Node.js >= 18
+- Node.js >= 20 (ветка LTS 2024)
 - npm >= 9
 
 ## Тесты
@@ -186,6 +187,8 @@ npm test
 ```
 npm run test:ui
 ```
+
+Серверные тесты (`npm run test:server`) автоматически вызывают `npm run pretest:server`, чтобы перед прогоном обновить Prisma клиент. При CI или ручном запуске отдельной подсистемы достаточно выполнить одну команду `npm run test:server`.
 
 Расширение покрытия: можно добавить тесты компонентов (`AttemptReview`, `QuestionBlock`) через `@testing-library/react`.
 
