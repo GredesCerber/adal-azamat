@@ -25,7 +25,7 @@ Goal: keep patches surgical and aligned with existing patterns; prefer small, re
 - Install client deps: `npm install` (root).
 - Install server deps: `npm --prefix server install` (or run `npm run server:install`).
 - Dev (client only): `npm run dev`.
-- Dev (client + API): `npm run dev:all` (kills ports 4000/5173, installs server deps, starts server + Vite).
+- Dev (client + API): `npm run dev:all` (installs server deps, then starts guarded API on 4510 + Vite on 5210 via `concurrently`).
 - Run tests: `npm test` (Vitest).
 - Generate / push Prisma schema (server): from `server/` run `npm run prisma:generate` / `npm run prisma:push` — or use `npx --prefix server prisma db push --schema server/prisma/schema.sqlite.prisma` from repo root.
 - Migrate legacy JSON: `node server/migrate-json-to-sqlite.js` (it backs up `server/data/*.json`).

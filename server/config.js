@@ -1,7 +1,7 @@
 // Central configuration for server runtime
 import 'dotenv/config'
 
-export const PORT = process.env.PORT || 4000
+export const PORT = process.env.PORT || 4510
 export const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me'
 export const TOTAL_TASKS = Number(process.env.TOTAL_TASKS || 5)
 // Email domain whitelist (optional). Leave empty (default) to allow ANY domain.

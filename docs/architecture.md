@@ -130,14 +130,14 @@ Future Enhancements (optional):
 - Add a retry button / exponential backoff indicator.
 - Visual distinction (icon) between persisted and local attempts.
 
-### Dev Environment Stability – Port Management (Script A) – 2025-10-07
-`npm run dev:all` now force-kills ports `4000` (API) and `5173` (Vite) before starting:
-- Mitigates orphaned processes causing silent fallback to alternate port (e.g. 5174) which broke client→API proxy assumptions.
-- Uses `npx kill-port 4000 5173` (cross‑platform Node approach) ahead of parallel start.
+### Dev Environment Stability – Port Management (Script A) – 2025-11-06
+`npm run dev:all` now relies on `scripts/dev-server.js` to detect whether the API port (`4510`) is already occupied before spawning the Express app. The command no longer calls `npx kill-port`; instead it:
+- keeps an existing backend instance alive if it is already running (handy when the API is started independently);
+- starts a fresh server only when the port is free.
 
-Risk Consideration: Aggressive kill could terminate unrelated processes if user re-used those ports intentionally. Acceptable for this internal project context; document if external contributors join.
+Vite’s default dev port is pinned to `5210` (overridable via `VITE_PORT`). Proxy config reads the same env to stay aligned.
 
-Maintenance Note: If future tooling adds auto-restart or multi-app dev, revisit with a smarter port detection (warn rather than kill) strategy.
+Maintenance Note: If a future change introduces multiple API instances, revisit `scripts/dev-server.js` to add friendlier logging or explicit PID attachment.
 
 ### Context Relocation – 2025-10-07
 `auth.jsx` and `progress.jsx` logic moved to `src/shared/context/auth/AuthProvider.jsx` and `src/shared/context/progress/ProgressProvider.jsx` respectively.

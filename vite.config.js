@@ -55,13 +55,13 @@ export default defineConfig(({ mode }) => {
       // Slightly faster HMR for local dev; do not force open a browser tab
       open: false,
       host: true,
+      port: Number(process.env.VITE_PORT) || 5210,
       headers: {
         'Cache-Control': 'public, max-age=600, must-revalidate',
       },
-      allowedHosts: ['.ngrok-free.app', '.ngrok.app'],
       proxy: {
         '/api': {
-          target: 'http://127.0.0.1:4000',
+          target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:4510',
           changeOrigin: true,
         },
       },

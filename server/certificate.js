@@ -15,6 +15,8 @@ const CERT_COORDS = {
   email:  { x: 610, y: 125, size: 11, min: 9,  maxWidth: 120 },
 }
 
+let templateErrorLogged = false
+
 function setAttachmentHeaders(res, baseName) {
   let ascii = (baseName || 'certificate').toString().normalize('NFKD')
     .replace(/[^\w\-\s.]+/g, '_')
@@ -66,7 +68,10 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
     drawAuto({ text: email, cfg: CERT_COORDS.email })
     return await pdfDoc.save()
   } catch (e) {
-    console.error('Template generate error:', e)
+    if (!templateErrorLogged) {
+      templateErrorLogged = true
+      console.warn('Template generate error (using fallback PDF):', e?.message || e)
+    }
     return null
   }
 }

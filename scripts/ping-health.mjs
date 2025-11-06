@@ -1,4 +1,4 @@
-const url = process.argv[2] || 'http://127.0.0.1:4000/api/health'
+const url = process.argv[2] || 'http://127.0.0.1:4510/api/health'
 try {
   const res = await fetch(url)
   const text = await res.text()

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Starts server only if port 4000 is free; otherwise keeps process alive.
+// Starts server only if the configured port is free; otherwise keeps process alive.
 import net from 'node:net'
 import { spawn } from 'node:child_process'
 
-const PORT = process.env.PORT ? Number(process.env.PORT) : 4000
+const PORT = process.env.PORT ? Number(process.env.PORT) : 4510
 const HOST = '127.0.0.1'
 
 function waitForever() {

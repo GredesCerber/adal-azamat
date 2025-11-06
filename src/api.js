@@ -1,9 +1,9 @@
 // Small API client that uses VITE_API_URL or dev proxy (/api)
 // In Vitest (node) environment relative fetch("/api") throws (Invalid URL) because no base.
-// Provide a fallback base (http://localhost:4000) if running under test and VITE_API_URL absent.
+// Provide a fallback base (http://localhost:4510) if running under test and VITE_API_URL absent.
 const isTest = typeof process !== 'undefined' && process.env?.VITEST_WORKER_ID != null
 const derivedBase = import.meta.env.VITE_API_URL?.replace(/\/$/, '') || ''
-const base = derivedBase || (isTest ? 'http://localhost:4000' : '')
+const base = derivedBase || (isTest ? 'http://localhost:4510' : '')
 
 function getToken() {
   try {

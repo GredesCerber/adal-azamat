@@ -19,16 +19,14 @@
 - `npm run dev` — запуск в режиме разработки
 - `npm run build` — сборка
 - `npm run preview` — предпросмотр прод-сборки
-- `npm run dev:all` — параллельный запуск API (порт 4000) + клиента (Vite) в режиме разработки. Это НЕ прод-сборка.
+- `npm run dev:all` — параллельный запуск API (порт 4510) + клиента (Vite, порт 5210) в режиме разработки. Это НЕ прод-сборка.
 - `npm run preview:prod` — полная локальная проверка: сборка + предпросмотр
  - `npm run analyze` — сборка с отчётом по бандлу (откроет stats в браузере)
  - `npm test` — прогон юнит‑тестов (Vitest, без watch)
  - `npm run test:ui` — интерактивный режим (watch)
- - `npm run presentation` — единая команда для презентации: освобождает порты 4000/5173, ставит зависимости сервера, запускает API + клиент (`--host`) и создаёт ngrok-туннель (в терминале будет URL и QR).
- - `npm run tunnel` — алиас на `npm run presentation` (оставлен для совместимости)
  
 Бэкенд (опционально):
-- `npm run server:dev` — запустить локальный API (порт 4000)
+- `npm run server:dev` — запустить локальный API (порт 4510)
 - `npm run server:start` — старт API в прод-режиме
 - `npm run dev:full` — то же, что `dev:all` (клиент + API вместе)
 
@@ -37,27 +35,19 @@
 - Vite 5
 - React Router 6
 - Tailwind CSS 3
+5. Продакшн-сборка: `npm run build` (артефакты появятся в `dist/`)
 
-## Структура
-- `src/pages` — основные страницы (Home, Values, Activities, About, Login, Register, Certificate и т.д.)
-- `src/app/App.jsx` — маршрутизация + layout для страниц
-- `src/shared/context/auth/AuthProvider.jsx` — клиентская аутентификация (демо) + обработка серверных токенов
-- `src/shared/context/progress/ProgressProvider.jsx` — прогресс (выполненные задания, последнее место, пройденные тесты)
-- `src/features/tests` — обновлённый модуль тестов (страница `TestsPage`, хуки, компоненты)
-- `src/shared/layout/Navbar.jsx` — верхнее меню навигации
+### Подготовка к продакшен-развёртыванию
+- Выполните `npm run build`, чтобы собрать SPA в каталог `dist/`.
+- Установите зависимости сервера: `npm run server:install` (на проде достаточно один раз, можно с `--omit=dev`).
+- Настройте фронтенд-статик (Nginx, Caddy или другой сервер) на раздачу `dist/` и проксируйте `/api` на `http://127.0.0.1:4510`.
+- Запускайте API в проде командой `npm run server:start` после задания переменных окружения (`PORT`, `JWT_SECRET`, `DATABASE_URL`, `VITE_API_URL` в клиентском `.env`).
 
-## Запуск
+`dev-server.js` при `npm run dev:all` следит, чтобы порт 5210 был свободен, и аккуратно перезапускает фронтенд + бэкенд при сбоях.
 1. Установите зависимости: `npm install`
 2. Разработка: `npm run dev`
 3. Быстрый dev c API: `npm run dev:all`
 4. Прод-предпросмотр: `npm run preview:prod`
-5. Презентация (клиент + API + ngrok): `npm run presentation`
-
-### Оптимизация ngrok трафика
-- Начальная загрузка `_ngrok.json` кешируется в `sessionStorage`, а повторные запросы ограничены (не чаще одного раза в ~30 секунд и только при активной вкладке).
-- Vite dev-сервер отдаёт статику с заголовком `Cache-Control: public, max-age=600`, что уменьшает повторные обращения к туннелю.
-- Сервер Express использует `compression` и долговременное кэширование статичных ассетов (js/css/fonts/images) для минимизации нагрузки на канал.
-- Для тяжёлых изображений или дополнительных роликов используйте CDN/облачное хранилище, чтобы трафик не шёл через ngrok (например, Cloudflare R2, GitHub Releases, S3 + CloudFront).
 
 ### Анализ бандла (Windows PowerShell)
 - `npm run analyze`
@@ -94,16 +84,17 @@
 1) Установка зависимостей сервера (из корня проекта):
 	- PowerShell: `npm --prefix server install`
 2) Скопируйте `server/.env.example` → `server/.env` и при необходимости измените:
-	- `PORT=4000`
+	- `PORT=4510`
 	- `JWT_SECRET=случайный-длинный-ключ`
 	- `TOTAL_TASKS=5`
 	- `ALLOWED_DOMAINS=gmail.com,mail.ru`
+	- `ALLOWED_ORIGINS=http://localhost:5210`
 	- `NODE_ENV=development`
 3) Запуск разработки сразу с бэкендом: `npm run dev:all`
 
-Если до этого API уже запущен отдельной командой, остановите его перед `dev:all` (иначе порт 4000 будет занят).
+Если API уже запущен на порту 4510, `dev:all` просто подключится к нему (скрипт проверяет занятость порта и не перезапускает процесс).
 
-Vite в режиме разработки проксирует `/api` на `http://localhost:4000`.
+Vite в режиме разработки проксирует `/api` на `http://localhost:4510`.
 Для продакшена укажите переменную окружения `VITE_API_URL` — тогда фронтенд будет ходить на ваш API.
 
 API (основные):
@@ -154,7 +145,7 @@ API (основные):
 - Attempt IDs теперь `nanoid(8)` (были инкрементные числа) — снижает предсказуемость.
 
 ## Траблшутинг
-- Порт занят при `npm run dev`: добавьте `--port 5173` или закройте другой dev-сервер.
+- Порт занят при `npm run dev`: добавьте `--port 5210` или закройте другой dev-сервер.
 - Пустая страница при открытии `dist` из файловой системы: используйте `npm run preview` (нужен веб-сервер).
 
 ## О проекте
@@ -165,15 +156,13 @@ API (основные):
 ## Environment / Переменные окружения
 | Переменная | Назначение | Пример |
 |-----------|------------|--------|
-| PORT | Порт API сервера | 4000 |
+| PORT | Порт API сервера | 4510 |
 | JWT_SECRET | Подпись JWT | длинная_строка |
 | TOTAL_TASKS | Кол-во задач для сертификата | 5 |
 | ALLOWED_DOMAINS | Разрешённые домены email | gmail.com,mail.ru |
-| ALLOWED_ORIGINS | CORS | http://localhost:5173 |
+| ALLOWED_ORIGINS | CORS | http://localhost:5210 |
 | VITE_API_URL | URL API в проде (если фронт отдельно) | https://api.example.com |
-| NGROK_AUTHTOKEN | Токен для `npm run presentation`/`npm run tunnel` | токен из https://dashboard.ngrok.com |
-
-Если `VITE_API_URL` не задана — в dev используется прокси `/api` → `localhost:4000`.
+Если `VITE_API_URL` не задана — в dev используется прокси `/api` → `localhost:4510`.
 
 ## Требования
 - Node.js >= 18
