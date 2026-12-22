@@ -1,4 +1,4 @@
-"""Records docs/screenshots/*.png and docs/demo/demo.gif from a running app.
+"""Records docs/screenshots/<lang>/*.png and docs/demo/demo-<lang>.gif from a running app.
 
 Start a server with a demo database (`npm run seed`) and the client, then:
     BASE=http://localhost:5210 python scripts/record-demo.py
