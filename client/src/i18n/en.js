@@ -51,7 +51,7 @@ export default {
     answerIt: 'Answer this question', answered: 'Answered: {done} of {total}', signIn: 'Sign in to take a test: the server checks and stores the answers.',
     loadError: 'Could not load the questions.', submitError: 'Could not send the answers. They are still on the page: try again.', retry: 'Retry',
     resultPassed: 'Test passed', resultFailed: 'Not passed yet', score: 'Correct answers: {correct} of {total} ({percent}%)',
-    review: 'Review answers', restart: 'Take it again', another: 'Another test', attempts: 'Your attempts', reviewTitle: 'Attempt review',
+    keyHidden: 'The right answers are shown once you pass the test.', review: 'Review answers', restart: 'Take it again', another: 'Another test', attempts: 'Your attempts', reviewTitle: 'Attempt review',
     yourAnswer: 'Your answer', rightAnswer: 'Correct', result: 'Result', history: 'Your results over time',
   },
   chart: { noData: 'no data', threshold: 'pass mark {value}%' },

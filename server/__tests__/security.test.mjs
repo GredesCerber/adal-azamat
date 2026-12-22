@@ -121,6 +121,15 @@ describe('API security', () => {
     expect((await call(server, '/api/tests/questions/labor')).status).toBe(401)
   })
 
+  it('does not reveal the right answers of a failed attempt', async () => {
+    const t = await register(server, 'probe@example.com')
+    const res = await call(server, '/api/tests/attempts/labor', { method: 'POST', token: t, body: { answers: Array(15).fill(3) } })
+    const lists = [res.json.attempt, ...res.json.attempts, ...(await call(server, '/api/tests/attempts/labor', { token: t })).json.attempts]
+    for (const attempt of lists) {
+      for (const row of attempt.result.perQuestion) expect(row).not.toHaveProperty('correct')
+    }
+  })
+
   it('answers a refusal with a code the client can translate', async () => {
     const res = await call(server, '/api/auth/login', { method: 'POST', body: { email, password: 'wrong-password' } })
     expect(res.json.code).toBe('BAD_CREDENTIALS')

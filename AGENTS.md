@@ -13,12 +13,14 @@ Read `docs/STATUS.md` for the current state.
 
 ## Conventions
 
-- UI text is Russian (partly Kazakh); code, commits and docs are English, `README.ru.md` aside.
+- Interface and content are EN, RU and KK: UI strings in `client/src/i18n/`, course texts in
+  `client/src/data/`. Russian is the source. A test fails on a missing key or hard-coded Cyrillic.
+  Code, commits and docs are English, `README.ru.md` aside.
 - Conventional Commits. A bug fix comes with a regression test.
 - The server decides what is passed: never accept test results or certificate state from the client.
 - `server/__tests__/security.test.mjs` starts the real server; keep new security checks there.
-- Question text is in `client/src/data/questions.js`, the answer key also in `server/questions.js`:
-  change both.
+- Questions and the answer key live only in `server/questionBank.js`; never send `correct`
+  to the client before the test is passed.
 - Do not use `npm --prefix <dir> install` (on Windows it adds `file:..` to that package).
 
 ## Needs the owner's yes

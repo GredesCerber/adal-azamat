@@ -23,7 +23,11 @@ export default function Register() {
     if (!found.email && !form.email.includes('@')) found.email = 'errors.EMAIL_FORMAT'
     if (!found.password && (form.password.length < 6 || form.password.length > 128)) found.password = 'errors.PASSWORD_LENGTH'
     setErrors(found)
-    if (Object.keys(found).length) return
+    if (Object.keys(found).length) {
+      const order = ['lastName', 'firstName', 'patronymic', 'email', 'password']
+      e.target.querySelectorAll('input')[order.findIndex((name) => found[name])]?.focus()
+      return
+    }
     const { email, password, ...name } = form
     const res = await register(email.trim().toLowerCase(), password, name)
     if (!res.ok) setErrors({ form: res.errorKey })

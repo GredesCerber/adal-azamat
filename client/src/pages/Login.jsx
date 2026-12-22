@@ -24,7 +24,10 @@ export default function Login() {
     else if (!email.includes('@')) found.email = 'errors.EMAIL_FORMAT'
     if (!password) found.password = 'errors.required'
     setErrors(found)
-    if (Object.keys(found).length) return
+    if (Object.keys(found).length) {
+      e.target.querySelectorAll('input')[found.email ? 0 : 1]?.focus()
+      return
+    }
     const res = await login(email, password)
     if (!res.ok) setErrors({ form: res.errorKey })
     else navigate(from)

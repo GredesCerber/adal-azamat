@@ -1,5 +1,19 @@
 # Status
 
+## UI/UX and three languages (2026-12-22, branch `feat/ui-i18n`, draft PR)
+
+Done: EN/RU/KK interface and content; question bank on the server; certificate learning path.
+UX problems found and fixed, ranked: (1) signed-in header overflowed around 1000 px;
+(2) interface only partly translated; (3) certificate page showed no path; (4) tap targets and
+8 px sideways scroll at 360 px; (5) form errors not next to fields, answer options without radio
+semantics; (6) test badges wrapping badly; typing animation and no reduced-motion support.
+
+Decisions: tests require sign-in; the right answers are shown only after passing; the browser-only
+demo account no longer scores tests; certificate template unchanged.
+
+Open: native-speaker check of the Kazakh; whether to limit retakes; LearningApps tasks cannot be
+checked on the server.
+
 ## Current goal
 
 Portfolio level: clean tree, fixed security bugs, tests, docs, CI. The work is on
@@ -39,7 +53,6 @@ can no longer sign in while the server answers.
 
 ## Open questions for the owner
 
-- Keep the answer key in the client, or move review data to the server?
 - Are the certificate template and the course texts yours to publish?
 
 ## Before making this public

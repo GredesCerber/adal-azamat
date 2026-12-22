@@ -35,7 +35,11 @@ export default function TestsPage() {
   const current = valuesMeta.find((v) => v.key === valueKey)
   const answered = answers.filter((a) => a != null).length
 
-  const goTo = (idx) => questionRefs.current[idx]?.scrollIntoView({ block: 'center' })
+  const goTo = (idx) => {
+    const block = questionRefs.current[idx]
+    block?.scrollIntoView({ block: 'center' })
+    block?.querySelector('input')?.focus({ preventScroll: true })
+  }
 
   const start = () => {
     setAnswers(Array(questions.length).fill(null))
@@ -98,7 +102,7 @@ export default function TestsPage() {
             </section>
             {attempts.length > 0 && (
               <section className={CARD}>
-                <div className="mb-4 max-w-[240px]" role="img" aria-label={t('tests.history')}>
+                <div className="mb-4 max-w-[240px]">
                   <Sparkline data={attempts.slice(-24).map((a) => a.result.percent)} passThreshold={PASS_THRESHOLD} />
                 </div>
                 <AttemptsList attempts={attempts} onSelectAttempt={(a) => { setAttempt(a); setView('review') }} />
@@ -136,7 +140,7 @@ export default function TestsPage() {
             {error && <p role="alert" className="field-error">{t(error)}</p>}
             <div className="flex flex-wrap justify-center gap-3">
               <Button type="submit" size="lg" disabled={saving}>{saving ? t('tests.saving') : t('tests.finish')}</Button>
-              <Button variant="secondary" size="lg" onClick={() => setView('select')}>{t('common.back')}</Button>
+              <Button variant="secondary" size="lg" disabled={saving} onClick={() => setView('select')}>{t('common.back')}</Button>
             </div>
           </form>
         )}

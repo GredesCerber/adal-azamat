@@ -8,6 +8,14 @@ function validateValueKey(valueKey) {
   return Object.prototype.hasOwnProperty.call(QUESTION_KEYS, valueKey)
 }
 
+// The right answers come with the review only once the test is passed: otherwise one throwaway
+// attempt would hand out the key for the next one.
+function review(attempt) {
+  if (attempt.result?.percent >= 80) return attempt
+  const perQuestion = (attempt.result?.perQuestion || []).map((row) => ({ idx: row.idx, answer: row.answer, isCorrect: row.isCorrect }))
+  return { ...attempt, result: { ...attempt.result, perQuestion } }
+}
+
 export function registerAttemptsRoutes(app, { authMiddleware }) {
   app.post('/api/tests/attempts/:valueKey', authMiddleware, attemptsLimiter, async (req, res) => {
     try {
@@ -37,7 +45,7 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
       } catch (e) {
         console.warn('Auto mark passed test failed', e)
       }
-      res.json({ attempt, attempts })
+      res.json({ attempt: review(attempt), attempts: attempts.map(review) })
     } catch (e) {
       console.error('Store attempt error', e)
       res.status(500).json({ error: 'Store attempt failed' })
@@ -63,7 +71,7 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
   app.get('/api/tests/attempts/:valueKey', authMiddleware, safe(async (req, res) => {
     const { valueKey } = req.params
     if (!validateValueKey(valueKey)) return res.status(400).json({ error: 'Invalid value key' })
-    res.json({ attempts: await getAttempts(req.user.email, valueKey) })
+    res.json({ attempts: (await getAttempts(req.user.email, valueKey)).map(review) })
   }))
 
   app.get('/api/tests/attempts/:valueKey/:id', authMiddleware, safe(async (req, res) => {
@@ -71,11 +79,12 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
     if (!validateValueKey(valueKey)) return res.status(400).json({ error: 'Invalid value key' })
     const attempt = await getAttempt(req.user.email, valueKey, id)
     if (!attempt) return res.status(404).json({ error: 'Attempt not found' })
-    res.json({ attempt })
+    res.json({ attempt: review(attempt) })
   }))
 
   app.get('/api/tests/attempts', authMiddleware, safe(async (req, res) => {
-    res.json({ attempts: await getAllAttempts(req.user.email) })
+    const all = await getAllAttempts(req.user.email)
+    res.json({ attempts: Object.fromEntries(Object.entries(all).map(([key, list]) => [key, list.map(review)])) })
   }))
 
   // Aggregate statistics per valueKey (best %, last %, total attempts)

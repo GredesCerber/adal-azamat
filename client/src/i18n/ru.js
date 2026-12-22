@@ -51,7 +51,7 @@ export default {
     answerIt: 'Ответьте на вопрос', answered: 'Отвечено: {done} из {total}', signIn: 'Войдите, чтобы пройти тест: ответы проверяет и сохраняет сервер.',
     loadError: 'Не удалось загрузить вопросы.', submitError: 'Не удалось отправить ответы. Они остались на странице: попробуйте ещё раз.', retry: 'Повторить',
     resultPassed: 'Тест пройден', resultFailed: 'Пока не пройден', score: 'Правильных ответов: {correct} из {total} ({percent}%)',
-    review: 'Разбор ответов', restart: 'Пройти заново', another: 'Другой тест', attempts: 'Ваши попытки', reviewTitle: 'Разбор попытки',
+    keyHidden: 'Правильные ответы открываются после того, как тест пройден.', review: 'Разбор ответов', restart: 'Пройти заново', another: 'Другой тест', attempts: 'Ваши попытки', reviewTitle: 'Разбор попытки',
     yourAnswer: 'Ваш ответ', rightAnswer: 'Правильный', result: 'Результат', history: 'Динамика результатов',
   },
   chart: { noData: 'нет данных', threshold: 'порог {value}%' },
