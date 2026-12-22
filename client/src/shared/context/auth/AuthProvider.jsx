@@ -13,6 +13,10 @@ function saveUsers(users) { localStorage.setItem(USERS_KEY, JSON.stringify(users
 function saveSession(email, serverToken = null) { localStorage.setItem(SESSION_KEY, JSON.stringify({ email, serverToken })) }
 function loadSession() { try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
 
+// The browser-only account is a fallback for an unreachable server. When the server
+// answers with a refusal (4xx), its message has to reach the user.
+const isRefusal = (e) => e?.status >= 400 && e.status < 500
+
 async function sha256(text) {
   if (window.crypto?.subtle) {
     const enc = new TextEncoder(); const data = enc.encode(text); const hash = await window.crypto.subtle.digest('SHA-256', data)
@@ -72,7 +76,7 @@ export function AuthProvider({ children }) {
         setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
         mergeAnonymousProgress(serverUser.email)
         return { ok: true }
-      } catch {}
+      } catch (e) { if (isRefusal(e)) throw e }
       email = email.trim().toLowerCase()
     // Minimal validation: only require presence of '@'
     if (!email.includes('@')) throw new Error('Неверный формат email')
@@ -97,7 +101,7 @@ export function AuthProvider({ children }) {
         setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
         mergeAnonymousProgress(serverUser.email)
         return { ok: true }
-      } catch {}
+      } catch (e) { if (isRefusal(e)) throw e }
   email = email.trim().toLowerCase(); const users = loadUsers(); const u = users[email]; if (!u) throw new Error('Пользователь не найден')
   const hash = await sha256(password + ':' + u.salt); if (hash !== u.hash) throw new Error('Неправильный пароль')
       saveSession(email, null)
