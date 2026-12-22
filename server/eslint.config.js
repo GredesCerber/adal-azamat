@@ -20,7 +20,7 @@ export default [
         vi: 'readonly',
       },
     },
-    ignores: ['data/**/*.json'],
+    ignores: ['tmp/**'],
     rules: {
       'no-console': 'off',
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],

@@ -66,3 +66,12 @@ server/.env.deploy
 Icon?
 ehthumbs.db
 Desktop.ini
+
+# Runtime data and databases: never commit
+server/server/
+/attempts.json
+/progress.json
+*.db
+*.db-journal
+*.sqlite
+*.bak
