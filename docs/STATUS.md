@@ -1,0 +1,52 @@
+# Status
+
+## Current goal
+
+Portfolio level: clean tree, fixed security bugs, tests, docs, CI. The work is on
+`chore/portfolio`. The owner moves a clean copy to the private repository
+`GredesCerber/adal-azamat`; CI runs there for the first time after the move.
+
+## Audit (2026-12-22)
+
+Baseline before changes: client 9 tests, server 32 tests passing, server ESLint failing.
+
+Fixed, each with a test unless noted:
+
+| Severity | Problem |
+|---|---|
+| critical | the client could mark tests as passed and get a certificate |
+| high | public fallback JWT secret; the root `.env` was read after the secret was chosen |
+| high | login rate limit reset by any `X-Forwarded-For` value |
+| high | following the README, the database was created where the server does not look |
+| medium | refused sign-up or sign-in silently created a browser-only account |
+| medium | preview certificate looked like a real one |
+| medium | e-mail addresses and progress in server logs |
+| medium | nginx example stripped `/api`, so proxied API calls failed (no test) |
+| low | task ids and `lastPath` unchecked; 500 on bad input; login revealed accounts; localhost CORS in production; debug endpoint; any HMAC algorithm accepted |
+| low | `install:all` rewrote package manifests on Windows; a test outside the test script looped until it ran out of memory |
+
+## Left open
+
+See "Limitations" in the README. Possible next steps: serve correct answers only after
+submission; a certificate number with a verification page; React Router 7.
+
+## Open questions for the owner
+
+- Keep the answer key in the client, or move review data to the server?
+- Are the certificate template and the course texts yours to publish?
+
+## Before making this public
+
+This describes the new repository `GredesCerber/adal-azamat`, where commit e-mails are
+already replaced by GitHub noreply addresses. Check that the following is absent from its
+history, branches and pull requests:
+
+| Path in history | Kind |
+|---|---|
+| `README.md`, `deploy/nginx.conf.example` (old versions) | IP address of a real server: replace the text, not the file |
+| `server/prisma/prisma/dev.db` | database (no users) |
+| `attempts.json`, `progress.json`, `server/server/data/db.json`, `tmp-auth-db/`, `tmp-progress-routes/`, `tmp-test-attempts/`, `tmp-test-progress/` | runtime and test data; only example addresses were found |
+| two `*BIRTUTAS_TARBIE*.pdf` files in the root, `tmp/ru_pdf_text.txt` | programme documents, presumably third-party, and their extracted text |
+
+Also: ask the co-authors before publishing, and check the licence of the certificate
+template and the course texts. The old repository stays private.
