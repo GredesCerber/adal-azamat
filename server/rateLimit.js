@@ -5,12 +5,16 @@ const buckets = new Map()
 
 export function rateLimit({ windowMs = 60000, max = 30, key = 'global' } = {}) {
   return function rl(req, res, next) {
-    const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'ip'
+    // req.ip honours X-Forwarded-For only when 'trust proxy' is configured
+    const ip = req.ip || req.socket.remoteAddress || 'ip'
     const now = Date.now()
+    if (buckets.size > 10_000) {
+      for (const [k, v] of buckets) if (now - v.start > v.windowMs) buckets.delete(k)
+    }
     const bucketKey = `${key}:${ip}`
     let entry = buckets.get(bucketKey)
     if (!entry || now - entry.start > windowMs) {
-      entry = { start: now, count: 0 }
+      entry = { start: now, count: 0, windowMs }
       buckets.set(bucketKey, entry)
     }
     if (entry.count >= max) {

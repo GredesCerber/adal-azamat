@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { PDFDocument as PDFLibDocument } from 'pdf-lib'
+import { PDFDocument as PDFLibDocument, StandardFonts, degrees, rgb } from 'pdf-lib'
 import pdfLibFontkit from '@pdf-lib/fontkit'
 import { fileURLToPath } from 'node:url'
 import { QUESTION_KEYS } from './questions.js'
@@ -16,6 +16,40 @@ const CERT_COORDS = {
 }
 
 let templateErrorLogged = false
+
+const FONT_PATHS = [
+  'C:/Windows/Fonts/arial.ttf',
+  'C:/Windows/Fonts/ARIAL.TTF',
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+  path.join(__dirname, 'templates', 'DejaVuSans.ttf'),
+]
+
+// The preview uses the real template, so it says across the page that it is not one.
+async function stampPreview(pdfBytes) {
+  const doc = await PDFLibDocument.load(pdfBytes)
+  doc.registerFontkit(pdfLibFontkit)
+  const page = doc.getPages()[0]
+  const { width, height } = page.getSize()
+  let font = null
+  let text = 'НЕ ДЕЙСТВИТЕЛЕН'
+  const fontPath = FONT_PATHS.find((p) => fs.existsSync(p))
+  if (fontPath) font = await doc.embedFont(fs.readFileSync(fontPath), { subset: true })
+  if (!font) {
+    // The built-in PDF fonts have no Cyrillic.
+    font = await doc.embedFont(StandardFonts.HelveticaBold)
+    text = 'PREVIEW - NOT VALID'
+  }
+  const diagonal = Math.hypot(width, height)
+  const size = (diagonal * 0.6) / font.widthOfTextAtSize(text, 1)
+  const half = (diagonal * 0.6) / 2
+  const offset = half / Math.SQRT2
+  page.drawText(text, {
+    x: width / 2 - offset, y: height / 2 - offset, size, font,
+    rotate: degrees(45), color: rgb(0.8, 0.1, 0.1), opacity: 0.35,
+  })
+  return doc.save()
+}
 
 function setAttachmentHeaders(res, baseName) {
   let ascii = (baseName || 'certificate').toString().normalize('NFKD')
@@ -34,15 +68,8 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
     const pdfDoc = await PDFLibDocument.load(pdfBytes)
     pdfDoc.registerFontkit(pdfLibFontkit)
 
-    const candidateFontPaths = [
-      'C:/Windows/Fonts/arial.ttf',
-      'C:/Windows/Fonts/ARIAL.TTF',
-      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
-      path.join(__dirname, 'templates', 'DejaVuSans.ttf'),
-    ]
     let fontBytes = null
-    for (const p of candidateFontPaths) {
+    for (const p of FONT_PATHS) {
       try {
         if (fs.existsSync(p)) { fontBytes = fs.readFileSync(p); break }
       } catch {
@@ -80,15 +107,8 @@ async function generateFallbackPdf({ fullName, email, statusLine }) {
   const doc = await PDFLibDocument.create()
   doc.registerFontkit(pdfLibFontkit)
   const page = doc.addPage([595, 842])
-  const candidateFontPaths = [
-    'C:/Windows/Fonts/arial.ttf',
-    'C:/Windows/Fonts/ARIAL.TTF',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
-    path.join(__dirname, 'templates', 'DejaVuSans.ttf'),
-  ]
   let font = null
-  for (const p of candidateFontPaths) {
+  for (const p of FONT_PATHS) {
     try {
       if (fs.existsSync(p)) {
         const bytes = fs.readFileSync(p); font = await doc.embedFont(bytes, { subset: true }); break
@@ -165,10 +185,11 @@ export function registerCertificateRoutes(app, { authMiddleware, prisma, TOTAL_T
         statusLine: 'Предварительный сертификат (требуются все задания и тесты).',
       })
       const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: 'Предварительный сертификат (требуются все задания и тесты).' })
+      const stamped = await stampPreview(bytes)
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Cache-Control', 'no-store')
       setAttachmentHeaders(res, `certificate_preview_${fullName || email}`)
-      return res.end(Buffer.from(bytes))
+      return res.end(Buffer.from(stamped))
     } catch (e) {
       console.error('Preview certificate error:', e)
       if (!res.headersSent) res.status(500).json({ error: 'Preview generation failed' })

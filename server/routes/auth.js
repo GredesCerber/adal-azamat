@@ -6,6 +6,10 @@ import { getPrisma } from '../prismaClient.js'
 
 // Registers auth related routes: register, login, me
 export function registerAuthRoutes(app, { JWT_SECRET, allowedDomains, authMiddleware }) {
+  // Compared against when the e-mail is unknown, so both failures take as long.
+  const DUMMY_HASH = bcrypt.hashSync(nanoid(), 10)
+  const BAD_CREDENTIALS = 'Неверный email или пароль'
+
   function publicUser(u) {
     const { id, email, fullName, firstName, lastName, patronymic } = u
     return { id, email, fullName, firstName, lastName, patronymic }
@@ -15,7 +19,7 @@ export function registerAuthRoutes(app, { JWT_SECRET, allowedDomains, authMiddle
     try {
       const prisma = getPrisma()
       let { email, password, fullName, firstName, lastName, patronymic } = req.body || {}
-  if (!email || !password) return res.status(400).json({ error: 'Пропущены поля' })
+  if (!email || typeof password !== 'string' || !password) return res.status(400).json({ error: 'Пропущены поля' })
       email = String(email).trim().toLowerCase()
   if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Неверная длина email' })
   if (password.length < 6 || password.length > 128) return res.status(400).json({ error: 'Пароль должен быть длиной 6–128 символов' })
@@ -67,14 +71,13 @@ export function registerAuthRoutes(app, { JWT_SECRET, allowedDomains, authMiddle
     try {
       const prisma = getPrisma()
       let { email, password } = req.body || {}
-  if (!email || !password) return res.status(400).json({ error: 'Пропущены поля' })
+  if (!email || typeof password !== 'string' || !password) return res.status(400).json({ error: 'Пропущены поля' })
       email = String(email).trim().toLowerCase()
   if (email.length < 5 || email.length > 254) return res.status(400).json({ error: 'Неверная длина email' })
   if (!email.includes('@')) return res.status(400).json({ error: 'Неверный формат email' })
       const user = await prisma.user.findUnique({ where: { email } })
-    if (!user) return res.status(404).json({ error: 'Пользователь не найден' })
-  const ok = await bcrypt.compare(password, user.hash)
-  if (!ok) return res.status(401).json({ error: 'Неправильный пароль' })
+      const ok = await bcrypt.compare(password, user?.hash || DUMMY_HASH)
+      if (!user || !ok) return res.status(401).json({ error: BAD_CREDENTIALS })
       const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' })
       res.json({ token, user: publicUser(user) })
     } catch (e) {
@@ -84,9 +87,14 @@ export function registerAuthRoutes(app, { JWT_SECRET, allowedDomains, authMiddle
   })
 
   app.get('/api/me', authMiddleware, async (req, res) => {
-    const prisma = getPrisma()
-    const user = await prisma.user.findUnique({ where: { id: req.user.id } })
-    if (!user) return res.status(404).json({ error: 'Not found' })
-    res.json({ user: publicUser(user) })
+    try {
+      const prisma = getPrisma()
+      const user = await prisma.user.findUnique({ where: { id: req.user.id } })
+      if (!user) return res.status(404).json({ error: 'Not found' })
+      res.json({ user: publicUser(user) })
+    } catch (e) {
+      console.error('Profile error', e)
+      res.status(500).json({ error: 'Server error' })
+    }
   })
 }

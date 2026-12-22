@@ -24,7 +24,7 @@ function toPlainAttempt(row) {
 
 async function requireUser(prisma, email) {
   const user = await prisma.user.findUnique({ where: { email } })
-  if (!user) throw new Error(`User not found for attempts: ${email}`)
+  if (!user) throw new Error('User not found for attempts')
   return user
 }
 
@@ -34,7 +34,6 @@ export async function addAttempt(email, valueKey, answers) {
   const result = scoreAttempt(valueKey, answers)
   if (DEBUG_ATTEMPTS) {
     console.debug('[attemptsStore][scoreAttempt]', {
-      email,
       valueKey,
       answersLength: answers.length,
       correct: result.correctCount,
@@ -58,7 +57,6 @@ export async function addAttempt(email, valueKey, answers) {
   const attempts = await getAttempts(email, valueKey)
   if (DEBUG_ATTEMPTS) {
     console.debug('[attemptsStore][addAttempt]', {
-      email,
       valueKey,
       attemptId: attempt.id,
       attemptsForValue: attempts.length,

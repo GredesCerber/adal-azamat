@@ -278,7 +278,7 @@ export default function TestsPage() {
           <section className={LAYOUT_WRAP}>
             <div className={`${CONTENT_CARD} border border-yellow-200 bg-yellow-50/90 p-4 text-sm text-yellow-900`}>
               <p className="font-semibold">Оффлайн режим</p>
-              <p className="mt-1">Сервер временно недоступен. Попытки сохранятся локально и будут отправлены при следующем подключении.</p>
+              <p className="mt-1">Сервер временно недоступен. Результат этой попытки виден только сейчас и не сохранён — пройдите тест ещё раз, когда связь восстановится.</p>
             </div>
           </section>
         )}

@@ -17,7 +17,7 @@ export function useTestAttempts(activeTab, questions, answers, { user, addPassed
     setAttempts([])
     setReviewAttempt(null)
     setOfflineMode(false)
-  }, [user])
+  }, [user?.email])
 
   // Load attempts for active tab on demand
   useEffect(() => {
@@ -42,7 +42,7 @@ export function useTestAttempts(activeTab, questions, answers, { user, addPassed
     }
     load()
     return () => { ignore = true }
-  }, [activeTab, user])
+  }, [activeTab, user?.email])
 
   const percentHistory = useMemo(() => (attempts || []).map(a => a.result?.percent).filter(p => typeof p === 'number'), [attempts])
 

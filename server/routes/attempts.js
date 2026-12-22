@@ -23,7 +23,7 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
       }
       const email = req.user.email
       const { attempt, attempts } = await addAttempt(email, valueKey, sanitized)
-      console.log(`[TEST] Stored attempt #${attempt.id} for ${email} (${valueKey})`)
+      console.log(`[TEST] Stored attempt #${attempt.id} (${valueKey})`)
       // Auto-mark passed test if >=80%
       try {
         if (attempt.result?.percent >= 80) {
@@ -31,7 +31,7 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
           const already = (prog.passedTestKeys || []).includes(valueKey)
           if (!already) {
             await updateProgress(email, { passedTestKeys: [valueKey] })
-            console.log(`[TEST] Marked test passed for ${email} -> ${valueKey}`)
+            console.log(`[TEST] Test passed: ${valueKey}`)
           }
         }
       } catch (e) {
@@ -44,33 +44,37 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
     }
   })
 
-  app.get('/api/tests/attempts/:valueKey', authMiddleware, async (req, res) => {
-    const email = req.user.email
+  // Express 4 does not catch a rejected promise, so every async handler goes through this.
+  const safe = (handler) => async (req, res) => {
+    try {
+      await handler(req, res)
+    } catch (e) {
+      console.error('Read attempts error', e)
+      res.status(500).json({ error: 'Load attempts failed' })
+    }
+  }
+
+  app.get('/api/tests/attempts/:valueKey', authMiddleware, safe(async (req, res) => {
     const { valueKey } = req.params
     if (!validateValueKey(valueKey)) return res.status(400).json({ error: 'Invalid value key' })
-    const attempts = await getAttempts(email, valueKey)
-    res.json({ attempts })
-  })
+    res.json({ attempts: await getAttempts(req.user.email, valueKey) })
+  }))
 
-  app.get('/api/tests/attempts/:valueKey/:id', authMiddleware, async (req, res) => {
-    const email = req.user.email
+  app.get('/api/tests/attempts/:valueKey/:id', authMiddleware, safe(async (req, res) => {
     const { valueKey, id } = req.params
     if (!validateValueKey(valueKey)) return res.status(400).json({ error: 'Invalid value key' })
-    const attempt = await getAttempt(email, valueKey, id)
+    const attempt = await getAttempt(req.user.email, valueKey, id)
     if (!attempt) return res.status(404).json({ error: 'Attempt not found' })
     res.json({ attempt })
-  })
+  }))
 
-  app.get('/api/tests/attempts', authMiddleware, async (req, res) => {
-    const email = req.user.email
-    const all = await getAllAttempts(email)
-    res.json({ attempts: all })
-  })
+  app.get('/api/tests/attempts', authMiddleware, safe(async (req, res) => {
+    res.json({ attempts: await getAllAttempts(req.user.email) })
+  }))
 
   // Aggregate statistics per valueKey (best %, last %, total attempts)
-  app.get('/api/tests/stats', authMiddleware, async (req, res) => {
-    const email = req.user.email
-    const all = await getAllAttempts(email)
+  app.get('/api/tests/stats', authMiddleware, safe(async (req, res) => {
+    const all = await getAllAttempts(req.user.email)
     const stats = Object.entries(all).map(([valueKey, arr]) => {
       const attempts = Array.isArray(arr) ? arr : []
       if (!attempts.length) return { valueKey, attempts: 0, bestPercent: 0, lastPercent: 0 }
@@ -79,11 +83,5 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
       return { valueKey, attempts: attempts.length, bestPercent, lastPercent }
     })
     res.json({ stats })
-  })
-
-  app.get('/api/tests/debug/raw', authMiddleware, async (req, res) => {
-    const email = req.user.email
-    const all = await getAllAttempts(email)
-    res.json({ raw: all })
-  })
+  }))
 }

@@ -1,10 +1,11 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PrismaClient } from '@prisma/client'
+import './config.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-function resolveSqliteUrl(url) {
+export function resolveSqliteUrl(url) {
   if (!url) return url
   if (!url.startsWith('file:')) return url
   const filePath = url.slice(5)
@@ -22,7 +23,7 @@ if (!rawDatabaseUrl) {
   process.env.DATABASE_URL = rawDatabaseUrl
   console.warn('[prisma] DATABASE_URL missing, defaulting to file:./prisma/dev.db')
 }
-const originalDatabaseUrl = rawDatabaseUrl.trim().replace(/^\"(.*)\"$/, '$1').replace(/^\'(.*)\'$/, '$1')
+const originalDatabaseUrl = rawDatabaseUrl.trim().replace(/^"(.*)"$/, '$1').replace(/^'(.*)'$/, '$1')
 const resolvedDatabaseUrl = resolveSqliteUrl(originalDatabaseUrl)
 if (resolvedDatabaseUrl && resolvedDatabaseUrl !== originalDatabaseUrl) {
   process.env.DATABASE_URL = resolvedDatabaseUrl

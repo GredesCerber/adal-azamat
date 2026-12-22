@@ -1,269 +1,149 @@
 # AdalAzamat
 
-![CI](https://github.com/GredesCerber/AdalAzamat/actions/workflows/tests.yml/badge.svg)
+[English](README.md) · [Русский](README.ru.md)
 
-Минимальная основа сайта онлайн-курса «AdalAzamat» на React + Vite + Tailwind CSS.
+![CI](https://github.com/GredesCerber/adal-azamat/actions/workflows/tests.yml/badge.svg)
 
-Включает:
-- Регистрация и вход (email + пароль), ввод ФИО на регистрации
-- Отслеживание прогресса по заданиям, кнопка «Продолжить с последнего места»
-- Генерация сертификата (PDF) после выполнения всех заданий (с ФИО и email)
-- Node/Express бэкенд (JWT, bcrypt, Prisma/SQLite) для серверного хранения пользователей/прогресса и выдачи PDF-сертификата
+An online course about civic values and academic integrity ("Адал азамат", Kazakhstan):
+pages about six values, interactive tasks, a test for each value, progress tracking and a
+PDF certificate at the end.
 
-## Структура проекта
+The site is in Russian; a RU/KZ switch translates the navigation and a few headings into
+Kazakh, the course content stays Russian. The demo below is therefore recorded in Russian.
+
+![Demo: browsing the course, passing the last test, downloading the certificate](docs/demo/demo.gif)
+
+| Home | Choosing a test | Test result |
+|---|---|---|
+| ![Home page](docs/screenshots/home.png) | ![Tests](docs/screenshots/tests.png) | ![Result](docs/screenshots/test-result.png) |
+
+All names and results in the pictures are made up.
+
+## Features
+
+- Registration and sign-in (e-mail and password), optional e-mail domain allow-list
+- Five interactive tasks (embedded LearningApps exercises) and six tests of 15 questions
+- Progress kept on the server; attempt history with a review of every answer
+- A PDF certificate once all tasks are done and all tests are passed with 80% or more,
+  plus a preview stamped as not valid
+
+## Stack and architecture
+
+- **Client** (`client/`): React 18, Vite 5, React Router 6, Tailwind CSS 3
+- **Server** (`server/`): Node.js, Express 4, Prisma 6 with SQLite, JWT, bcrypt, pdf-lib
+- **Tests**: Vitest, Testing Library, Supertest
 
 ```
-/
-├── client/              # Frontend (React + Vite)
-│   ├── src/             # Исходники React приложения
-│   ├── public/          # Статические файлы
-│   ├── dist/            # Production сборка (генерируется)
-│   ├── package.json     # Зависимости клиента
-│   └── vite.config.js   # Конфигурация Vite
-├── server/              # Backend (Express + Prisma)
-│   ├── prisma/          # Prisma схема и база данных
-│   │   ├── schema.sqlite.prisma
-│   │   └── dev.db       # SQLite база (генерируется)
-│   ├── routes/          # API маршруты
-│   ├── package.json     # Зависимости сервера
-│   └── index.js         # Точка входа сервера
-├── .env                 # Единый файл конфигурации
-├── ecosystem.config.cjs # Конфигурация PM2
-└── package.json         # Root-level скрипты
+Browser ── React single-page app
+   │  /api/*  (Authorization: Bearer <JWT>)
+Express ── routes/{auth,progress,attempts}.js, certificate.js
+   │
+Prisma ── SQLite: User, Progress, Attempt
 ```
 
-## Быстрый старт
+Test answers are scored on the server, and only a scored attempt marks a test as passed.
 
-### 1. Установка зависимостей
+## Quick start
+
+Requirements: Node.js 22 (see `.nvmrc`; 20.19+ works) and npm.
+
+Linux and macOS:
 
 ```bash
+git clone https://github.com/GredesCerber/adal-azamat.git
+cd adal-azamat
 npm run install:all
-```
-
-Эта команда установит зависимости для root, client и server.
-
-### 2. Конфигурация
-
-Создайте файл `.env` в корне проекта (используйте `.env.example` как шаблон):
-
-```env
-# Frontend configuration
-VITE_PORT=5210
-VITE_API_URL="http://server.example.com/api"
-VITE_PUBLIC_PATH="/"
-VITE_API_PROXY_TARGET=http://127.0.0.1:4510
-
-# Server configuration
-PORT=4510
-HOST=0.0.0.0
-JWT_SECRET="<<<REPLACE_WITH_SECRET>>>"
-DATABASE_URL="file:./prisma/dev.db"
-NODE_ENV=production
-TOTAL_TASKS=5
-ALLOWED_DOMAINS=gmail.com,mail.ru
-ALLOWED_ORIGINS="http://server.example.com:5210,http://server.example.com"
-```
-
-**ВАЖНО**: Замените `<<<REPLACE_WITH_SECRET>>>` на длинный случайный ключ!
-
-### 3. Инициализация базы данных
-
-```bash
+cp .env.example .env
 npm run server:prisma:generate
 npm run server:prisma:push
-```
-
-### 4. Разработка
-
-Запуск клиента и сервера параллельно:
-
-```bash
+npm run seed          # optional: a demo student, see server/seed-demo.js
 npm run dev:all
 ```
 
-Или запускайте отдельно:
-- Только клиент: `npm run dev`
-- Только сервер: `npm --prefix server run dev`
+Windows (PowerShell):
 
-## Production деплой
-
-### Сборка
-
-```bash
-# Собрать frontend
-npm run build
-
-# Проверить, что database готова
+```powershell
+git clone https://github.com/GredesCerber/adal-azamat.git
+cd adal-azamat
+npm run install:all
+Copy-Item .env.example .env
+npm run server:prisma:generate
 npm run server:prisma:push
+npm run seed
+npm run dev:all
 ```
 
-### Запуск с PM2
+Open <http://localhost:5210>. The API listens on port 4510.
+
+## Configuration
+
+Server settings live in `.env` in the project root; `.env.example` describes each one.
+The two that matter in production:
+
+- `JWT_SECRET`: at least 32 random characters, or the server does not start
+- `TRUST_PROXY=1` when a reverse proxy (such as nginx) is in front; keep `HOST=127.0.0.1`
+  then, so nobody can reach the API around the proxy
+
+## Tests and checks
 
 ```bash
-# Установить PM2 глобально (если еще не установлен)
-npm install -g pm2 serve
-
-# Запустить приложение
-npm run start:pm2
-
-# Проверить статус
-pm2 status
-
-# Просмотр логов
-pm2 logs
-
-# Перезапуск
-pm2 restart all
-
-# Остановка
-pm2 stop all
+npm test               # client and server tests
+npm run lint           # stylelint (client CSS) and ESLint (server)
+npm run build          # production build of the client
+bash scripts/ci.sh     # clean install and all of the above, as CI does
 ```
 
-### Автозапуск PM2 при загрузке системы
+`scripts/record-demo.py` re-records the screenshots and the GIF (Python Playwright, ffmpeg).
 
-```bash
-pm2 startup
-# Выполните команду, которую выведет PM2
-pm2 save
-```
+## Production
 
-## Скрипты
+`npm run build` writes the client to `client/dist/`. `deploy/nginx.conf.example` serves it
+and proxies `/api/` to the server; `ecosystem.config.cjs` runs the processes with pm2
+(`npm run start:pm2`).
 
-### Root-level
+## API
 
-- `npm run install:all` — установить все зависимости (root, client, server)
-- `npm run build` — собрать клиент в `client/dist/`
-- `npm run dev` — запуск dev-сервера клиента
-- `npm run dev:all` — параллельный запуск клиента и API
-- `npm test` — запуск всех тестов
-- `npm run lint` — проверка кода
-- `npm run server:prisma:generate` — генерация Prisma клиента
-- `npm run server:prisma:push` — создание/обновление базы данных
-- `npm run start:pm2` — запуск production с PM2
+| Method and path | Purpose |
+|---|---|
+| `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/me` | account |
+| `GET /api/progress`, `POST /api/progress` `{completedTaskIds, lastPath}` | progress |
+| `POST /api/tests/attempts/:valueKey` `{answers}` | submit a test |
+| `GET /api/tests/attempts[/:valueKey[/:id]]`, `GET /api/tests/stats`, `GET /api/tests/meta` | results |
+| `GET /api/certificate`, `GET /api/certificate/preview` | PDF |
 
-### Client (в директории /client)
+## Limitations
 
-- `npm run dev` — dev-сервер (Vite)
-- `npm run build` — production сборка
-- `npm run preview` — предпросмотр production сборки
-- `npm run lint` — проверка CSS
-- `npm test` — тесты клиента
+- A certificate is not proof of knowledge. The correct answers are part of the client
+  bundle (the review screen uses them), and completion of an interactive task is reported
+  by the browser, so a determined student can obtain one.
+- The certificate has no number or verification page, and the name on it is whatever the
+  student typed at registration.
+- Sign-in tokens last 7 days, are kept in `localStorage` and cannot be revoked. There is no
+  password reset and no e-mail confirmation.
+- Registration tells whether an e-mail is already taken.
+- The rate limit is kept in memory, so it covers a single server process.
+- When the server is unreachable the client falls back to a browser-only demo account;
+  nothing done there reaches the server.
+- The interactive tasks need access to learningapps.org.
+- The certificate prints Cyrillic only if the host has Arial or DejaVu Sans
+  (`fonts-dejavu-core` on a minimal Linux), or you add `server/templates/DejaVuSans.ttf`.
+- `npm audit` still reports advisories in React Router 6, in Prisma's command-line tooling
+  and in the development tools; clearing them needs major upgrades.
 
-### Server (в директории /server)
+## Team
 
-- `npm run start` — запуск API
-- `npm run dev` — dev режим API
-- `npm run prisma:generate` — генерация Prisma клиента
-- `npm run prisma:push` — обновление БД
-- `npm run db:migrate-json` — миграция из старых JSON файлов
+By GitHub login, as the git history shows it:
 
-## Проверка работоспособности
+| Login | Commits | Contribution |
+|---|---|---|
+| [GredesCerber](https://github.com/GredesCerber) | 61 | project owner: application, server, certificate, deployment |
+| [Jumalinova](https://github.com/Jumalinova) | 10 | test questions, interactive tasks section, home page video and quote, green theme |
+| [adekin06](https://github.com/adekin06) | 7 | value pages and descriptions, button colours |
+| [Erkebulan-Akhmediya](https://github.com/Erkebulan-Akhmediya) | 2 | projects and project detail pages |
 
-После деплоя проверьте:
+The GitHub Copilot coding agent made 4 commits (the split into `client/` and `server/`).
+Commit counts are for the history up to the portfolio clean-up and include merges.
 
-```bash
-# Проверка PM2 статуса
-pm2 status
+## License
 
-# Проверка портов
-ss -ltnp | grep :4510
-ss -ltnp | grep :5210
-
-# Проверка API здоровья
-curl -i http://127.0.0.1:4510/api/health
-
-# Проверка фронтенда
-curl -I http://localhost:5210/
-
-# Проверка базы данных
-ls -l server/prisma/dev.db
-sqlite3 server/prisma/dev.db 'SELECT name FROM sqlite_master WHERE type="table" LIMIT 20;'
-```
-
-## API Endpoints
-
-### Аутентификация
-- `POST /api/auth/register` — регистрация `{ email, password, fullName }`
-- `POST /api/auth/login` — вход `{ email, password }`
-- `GET /api/me` — информация о пользователе
-
-### Прогресс
-- `GET /api/progress` — получить прогресс
-- `POST /api/progress` — обновить прогресс `{ completedTaskIds, lastPath }`
-
-### Тесты
-- `GET /api/tests/meta` — метаданные тестов
-- `POST /api/tests/attempts/:valueKey` — отправить попытку `{ answers: number[] }`
-- `GET /api/tests/attempts/:valueKey` — получить попытки по ключу
-- `GET /api/tests/stats` — статистика
-
-### Сертификат
-- `GET /api/certificate` — получить сертификат (PDF)
-- `GET /api/certificate/preview` — превью сертификата
-
-Все защищённые маршруты требуют заголовок `Authorization: Bearer <JWT>`.
-
-## Стек технологий
-
-- **Frontend**: React 18, Vite 5, React Router 6, Tailwind CSS 3
-- **Backend**: Node.js, Express, Prisma, SQLite
-- **Deployment**: PM2, serve
-
-## Требования
-
-- Node.js >= 20
-- npm >= 9
-- PM2 (для production)
-
-## Безопасность
-
-- Пароли хэшируются через bcryptjs
-- JWT токены с экспирацией 7 дней
-- Ограничение доменов email через `ALLOWED_DOMAINS`
-- CORS защита через `ALLOWED_ORIGINS`
-- Rate limiting на критичных эндпоинтах
-
-**Рекомендации для production**:
-- Используйте сильный `JWT_SECRET` (минимум 32 символа)
-- Настройте строгий список `ALLOWED_ORIGINS`
-- Используйте HTTPS
-- Настройте внешний rate limiter (nginx/redis)
-- Регулярно обновляйте зависимости
-
-## Траблшутинг
-
-### Порт занят
-Измените порт в `.env`:
-```env
-VITE_PORT=5211
-PORT=4511
-```
-
-### База данных не создаётся
-Проверьте права доступа и убедитесь, что директория `server/prisma/` существует:
-```bash
-mkdir -p server/prisma
-npm run server:prisma:push
-```
-
-### PM2 не запускается
-Проверьте логи:
-```bash
-pm2 logs
-```
-
-Убедитесь, что `.env` файл существует и корректно заполнен.
-
-### Frontend не может подключиться к API
-В dev режиме убедитесь, что API запущен на порту 4510. В production проверьте, что `VITE_API_URL` указывает на правильный адрес API.
-
-## Лицензия
-
-MIT (см. `LICENSE`)
-
-## Контрибуция
-
-1. Создайте ветку: `git checkout -b feature/название`
-2. Сделайте изменения и коммит: `git commit -m "feat: описание"`
-3. Запушьте: `git push origin feature/название`
-4. Откройте Pull Request
+MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,240 @@
+// Black-box regression tests: they start the real server (index.js) on a free port
+// with a throwaway SQLite database, so they cover the wiring as well as the routes.
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { spawn, execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import net from 'node:net'
+import path from 'node:path'
+import zlib from 'node:zlib'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import jwt from 'jsonwebtoken'
+
+const serverRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+const tmpDir = path.join(serverRoot, 'tmp', 'security-tests')
+const prismaCli = path.join(serverRoot, 'node_modules', 'prisma', 'build', 'index.js')
+const SECRET = 'test-only-secret-0123456789-abcdefghij'
+const running = []
+
+function freePort() {
+  return new Promise((resolve) => {
+    const srv = net.createServer()
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address()
+      srv.close(() => resolve(port))
+    })
+  })
+}
+
+let template
+
+function createDatabase(name) {
+  fs.mkdirSync(tmpDir, { recursive: true })
+  const toUrl = (file) => `file:${file.replace(/\\/g, '/')}`
+  if (!template) {
+    // One schema push per run; every server gets its own copy.
+    template = path.join(tmpDir, 'template.sqlite')
+    fs.rmSync(template, { force: true })
+    execFileSync(process.execPath, [prismaCli, 'db', 'push', '--schema', 'prisma/schema.sqlite.prisma', '--skip-generate'], {
+      cwd: serverRoot,
+      env: { ...process.env, DATABASE_URL: toUrl(template) },
+      stdio: 'ignore',
+    })
+  }
+  const file = path.join(tmpDir, `${name}.sqlite`)
+  fs.copyFileSync(template, file)
+  return toUrl(file)
+}
+
+async function startServer(name, env = {}) {
+  const port = await freePort()
+  const child = spawn(process.execPath, ['index.js'], {
+    cwd: serverRoot,
+    env: {
+      ...process.env,
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      DATABASE_URL: createDatabase(name),
+      JWT_SECRET: SECRET,
+      NODE_ENV: 'development',
+      ALLOWED_DOMAINS: '',
+      ALLOWED_ORIGINS: '',
+      TOTAL_TASKS: '5',
+      ...env,
+    },
+  })
+  const server = { base: `http://127.0.0.1:${port}`, child, log: '', exitCode: null }
+  running.push(server)
+  child.stdout.on('data', (d) => { server.log += d })
+  child.stderr.on('data', (d) => { server.log += d })
+  child.on('exit', (code) => { server.exitCode = code })
+  const deadline = Date.now() + 60_000
+  while (Date.now() < deadline && server.exitCode === null) {
+    try {
+      const res = await fetch(`${server.base}/api/health`)
+      if (res.ok) return server
+    } catch { /* not listening yet */ }
+    await new Promise((r) => setTimeout(r, 150))
+  }
+  return server
+}
+
+async function call(server, route, { method = 'GET', body, raw, token, headers = {} } = {}) {
+  const res = await fetch(server.base + route, {
+    method,
+    headers: {
+      ...(body !== undefined || raw !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
+  })
+  const bytes = Buffer.from(await res.arrayBuffer())
+  let json = null
+  try { json = JSON.parse(bytes.toString('utf8')) } catch { /* not JSON */ }
+  return { status: res.status, headers: res.headers, json, bytes }
+}
+
+async function register(server, email) {
+  const res = await call(server, '/api/auth/register', { method: 'POST', body: { email, password: 'demo-pass-123' } })
+  return res.json.token
+}
+
+afterAll(() => {
+  for (const s of running) s.child.kill()
+})
+
+describe('API security', () => {
+  let server
+  let token
+  const email = 'student@example.com'
+
+  beforeAll(async () => {
+    server = await startServer('main')
+    token = await register(server, email)
+  }, 180_000)
+
+  it('does not let the client mark tests as passed', async () => {
+    const keys = (await call(server, '/api/tests/meta')).json.values.map((v) => v.key)
+    await call(server, '/api/progress', { method: 'POST', token, body: { completedTaskIds: [1, 2, 3, 4, 5], passedTestKeys: keys } })
+    const progress = (await call(server, '/api/progress', { token })).json
+    expect(progress.passedTestKeys).toEqual([])
+    expect((await call(server, '/api/certificate', { token })).status).toBe(400)
+  })
+
+  it('stores only real task ids', async () => {
+    const t = await register(server, 'ids@example.com')
+    await call(server, '/api/progress', { method: 'POST', token: t, body: { completedTaskIds: ['a', 'b', 6, 0, -1, 2.5, 3] } })
+    expect((await call(server, '/api/progress', { token: t })).json.completedTaskIds).toEqual([3])
+  })
+
+  it('ignores a lastPath that is not a local path', async () => {
+    for (const lastPath of ['//evil.example', 'https://evil.example', 42, `/${'x'.repeat(500)}`]) {
+      const res = await call(server, '/api/progress', { method: 'POST', token, body: { lastPath } })
+      expect(res.status).toBe(200)
+    }
+    expect((await call(server, '/api/progress', { token })).json.lastPath).toBe('/')
+  })
+
+  it('answers the same way for an unknown e-mail and a wrong password', async () => {
+    const wrong = await call(server, '/api/auth/login', { method: 'POST', body: { email, password: 'nope-nope' } })
+    const unknown = await call(server, '/api/auth/login', { method: 'POST', body: { email: 'ghost@example.com', password: 'nope-nope' } })
+    expect([unknown.status, unknown.json]).toEqual([wrong.status, wrong.json])
+    expect(wrong.status).toBe(401)
+  })
+
+  it('rejects malformed input with 400, not 500', async () => {
+    const badJson = await call(server, '/api/auth/login', { method: 'POST', raw: '{"email":' })
+    const badType = await call(server, '/api/auth/register', { method: 'POST', body: { email: 'n@example.com', password: 12345678 } })
+    expect([badJson.status, badType.status]).toEqual([400, 400])
+  })
+
+  it('accepts only HS256 tokens', async () => {
+    const other = jwt.sign({ id: 'x', email }, SECRET, { algorithm: 'HS512' })
+    expect((await call(server, '/api/progress', { token: other })).status).toBe(401)
+  })
+
+  it('has no debug dump endpoint', async () => {
+    expect((await call(server, '/api/tests/debug/raw', { token })).status).toBe(404)
+  })
+
+  it('marks the preview certificate with a diagonal watermark', async () => {
+    const res = await call(server, '/api/certificate/preview', { token })
+    expect(res.status).toBe(200)
+    const pdf = res.bytes.toString('latin1')
+    const streams = [...pdf.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map((m) => {
+      try { return zlib.inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1') } catch { return m[1] }
+    })
+    // A 45 degree text matrix: cos = sin = 0.7071...
+    expect(streams.join('\n')).toMatch(/0\.7071\d* 0\.7071\d* -0\.7071\d* 0\.7071/)
+  })
+
+  it('does not write e-mail addresses to the log', async () => {
+    await call(server, '/api/progress', { method: 'POST', token, body: { completedTaskIds: [1] } })
+    const answers = new Array(15).fill(1)
+    await call(server, '/api/tests/attempts/labor', { method: 'POST', token, body: { answers } })
+    await new Promise((r) => setTimeout(r, 300))
+    expect(server.log).not.toContain(email)
+  })
+})
+
+describe('login rate limit', () => {
+  it('cannot be reset by sending a new X-Forwarded-For', async () => {
+    const server = await startServer('limit')
+    const statuses = []
+    for (let i = 0; i < 12; i++) {
+      const res = await call(server, '/api/auth/login', {
+        method: 'POST',
+        body: { email: 'student@example.com', password: 'guess-guess' },
+        headers: { 'X-Forwarded-For': `203.0.113.${i + 1}` },
+      })
+      statuses.push(res.status)
+    }
+    expect(statuses.slice(10)).toEqual([429, 429])
+  }, 180_000)
+})
+
+describe('configuration', () => {
+  it('does not sign tokens with a public default secret', async () => {
+    const server = await startServer('nosecret', { JWT_SECRET: '' })
+    const forged = jwt.sign({ id: 'x', email: 'victim@example.com' }, 'dev_secret_change_me')
+    expect((await call(server, '/api/progress', { token: forged })).status).toBe(401)
+  }, 180_000)
+
+  it('refuses to start in production without a strong secret', async () => {
+    for (const [i, JWT_SECRET] of ['', 'short', '<<<REPLACE_WITH_SECRET>>>_and_some_padding_text'].entries()) {
+      const server = await startServer(`weak${i}`, { NODE_ENV: 'production', JWT_SECRET })
+      expect(server.exitCode).toBeGreaterThan(0)
+    }
+  }, 180_000)
+
+  it('allows localhost origins only outside production', async () => {
+    const server = await startServer('cors', { NODE_ENV: 'production', ALLOWED_ORIGINS: 'https://course.example' })
+    const local = await call(server, '/api/health', { headers: { Origin: 'http://localhost:9999' } })
+    const listed = await call(server, '/api/health', { headers: { Origin: 'https://course.example' } })
+    expect(local.status).toBe(200)
+    expect(local.headers.get('access-control-allow-origin')).toBeNull()
+    expect(listed.headers.get('access-control-allow-origin')).toBe('https://course.example')
+  }, 180_000)
+
+  it('reads the root .env whatever the working directory is', async () => {
+    const config = await import(pathToFileURL(path.join(serverRoot, 'config.js')).href)
+    expect(config.ENV_PATH).toBe(path.join(serverRoot, '..', '.env'))
+  })
+
+  it('creates the database where the server will look for it', () => {
+    // The same relative URL the README tells you to use.
+    const relative = `tmp/security-tests/push-${process.pid}.db`
+    const expected = path.join(serverRoot, relative)
+    const misplaced = path.join(serverRoot, 'prisma', relative)
+    fs.rmSync(expected, { force: true })
+    execFileSync('npm run server:prisma:push', {
+      cwd: path.join(serverRoot, '..'),
+      env: { ...process.env, DATABASE_URL: `file:./${relative}` },
+      stdio: 'ignore',
+      shell: true,
+    })
+    const where = { expected: fs.existsSync(expected), misplaced: fs.existsSync(misplaced) }
+    fs.rmSync(path.join(serverRoot, 'prisma', 'tmp'), { recursive: true, force: true })
+    expect(where).toEqual({ expected: true, misplaced: false })
+  }, 120_000)
+})
