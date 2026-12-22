@@ -1,109 +1,45 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../api.js'
 import { PASS_THRESHOLD } from '@shared/constants/tests.js'
 
-// Encapsulates attempts loading, caching, saving and offline fallback logic for Tests page.
-export function useTestAttempts(activeTab, questions, answers, { user, addPassedTestKey }) {
-  const [attempts, setAttempts] = useState([])
-  const [offlineMode, setOfflineMode] = useState(false)
-  const [reviewAttempt, setReviewAttempt] = useState(null)
-  const [attemptEvents, setAttemptEvents] = useState([])
+// Questions and past attempts of one test. The server holds the answer key: it scores an
+// attempt and returns the review.
+export function useTestAttempts(valueKey, { user, addPassedTestKey }) {
+  const [data, setData] = useState({ key: null, questions: [], attempts: [] })
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [reload, setReload] = useState(0)
   const [saving, setSaving] = useState(false)
-  const attemptsCacheRef = useRef({}) // { valueKey: Attempt[] }
 
-  // Reset caches when user changes
   useEffect(() => {
-    attemptsCacheRef.current = {}
-    setAttempts([])
-    setReviewAttempt(null)
-    setOfflineMode(false)
-  }, [user?.email])
-
-  // Load attempts for active tab on demand
-  useEffect(() => {
-    if (!user) { setAttempts([]); return }
-    const cached = attemptsCacheRef.current[activeTab]
-    if (cached) { setAttempts(cached); setReviewAttempt(null); return }
+    if (!user) return undefined
     let ignore = false
-    const load = async () => {
-      try {
-        const data = await api.getTestAttempts(activeTab)
-        if (ignore) return
-        const list = (data.attempts || []).map(a => a.valueKey ? a : { ...a, valueKey: activeTab })
-        attemptsCacheRef.current[activeTab] = list
-        setAttempts(list)
-        setReviewAttempt(null)
-      } catch (e) {
-        if (!ignore) {
-          setOfflineMode(true)
-          setAttempts([])
-        }
-      }
-    }
-    load()
+    setLoadFailed(false)
+    Promise.all([api.getQuestions(valueKey), api.getTestAttempts(valueKey)])
+      .then(([q, a]) => { if (!ignore) setData({ key: valueKey, questions: q.questions, attempts: a.attempts || [] }) })
+      .catch(() => { if (!ignore) setLoadFailed(true) })
     return () => { ignore = true }
-  }, [activeTab, user?.email])
+  }, [valueKey, user?.email, reload]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const percentHistory = useMemo(() => (attempts || []).map(a => a.result?.percent).filter(p => typeof p === 'number'), [attempts])
-
-  const saveAttempt = useCallback(async () => {
-    if (!user) return { offline: true }
+  const submit = useCallback(async (answers) => {
+    setSaving(true)
     try {
-      setSaving(true)
-      const resp = await api.saveTestAttempt(activeTab, answers)
-      let withKey
-      if (resp.attempts) {
-        withKey = resp.attempts.map(a => a.valueKey ? a : { ...a, valueKey: activeTab })
-      } else {
-        const data = await api.getTestAttempts(activeTab)
-        withKey = (data.attempts || []).map(a => a.valueKey ? a : { ...a, valueKey: activeTab })
-      }
-      attemptsCacheRef.current[activeTab] = withKey
-      setAttempts(withKey)
-      if (withKey.length) {
-        const last = withKey[withKey.length - 1]
-        const passed = last.result.percent >= PASS_THRESHOLD
-        if (passed) { try { addPassedTestKey(activeTab) } catch {} }
-        setAttemptEvents(prev => {
-          const entry = { ts: Date.now(), id: last.id, valueKey: activeTab, percent: last.result.percent, correct: last.result.correctCount, total: last.result.total, passed }
-          const next = [...prev, entry]; if (next.length > 80) next.splice(0, next.length - 80); return next
-        })
-      }
-      return { ok: true }
-    } catch (e) {
-      // Offline fallback: synthesize attempt locally
-      setOfflineMode(true)
-      try {
-        const correctCountLocal = answers.filter((ans, idx) => ans === questions[idx]?.correct).length
-        const percentLocal = questions.length ? Math.round((correctCountLocal / questions.length) * 100) : 0
-        const localAttempt = {
-          id: 'local-' + Date.now().toString(36),
-          ts: Date.now(),
-          valueKey: activeTab,
-          result: {
-            percent: percentLocal,
-            correctCount: correctCountLocal,
-            total: questions.length,
-            perQuestion: questions.map((q, i) => ({ idx: i, answer: answers[i], correct: q.correct, isCorrect: answers[i] === q.correct })),
-          },
-        }
-        setAttempts(prev => [...prev, localAttempt])
-      } catch {}
-      return { ok: false, offline: true }
+      const { attempt, attempts } = await api.saveTestAttempt(valueKey, answers)
+      setData((prev) => ({ ...prev, attempts }))
+      if (attempt.result.percent >= PASS_THRESHOLD) addPassedTestKey(valueKey)
+      return attempt
     } finally {
       setSaving(false)
     }
-  }, [user, activeTab, answers, questions, addPassedTestKey])
+  }, [valueKey, addPassedTestKey])
 
+  const ready = Boolean(user) && data.key === valueKey
   return {
-    attempts,
-    offlineMode,
-    reviewAttempt,
-    setReviewAttempt,
-    attemptEvents,
-    setAttemptEvents,
+    questions: ready ? data.questions : [],
+    attempts: ready ? data.attempts : [],
+    loading: Boolean(user) && !ready && !loadFailed,
+    loadFailed: loadFailed && !ready,
+    retry: () => setReload((n) => n + 1),
     saving,
-    percentHistory,
-    saveAttempt,
+    submit,
   }
 }

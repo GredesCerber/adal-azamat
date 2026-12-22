@@ -113,6 +113,29 @@ describe('API security', () => {
     token = await register(server, email)
   }, 180_000)
 
+  it('sends questions without the answers', async () => {
+    const res = await call(server, '/api/tests/questions/labor', { token })
+    expect(res.status).toBe(200)
+    expect(res.json.questions).toHaveLength(15)
+    for (const q of res.json.questions) expect(Object.keys(q).sort()).toEqual(['en', 'kk', 'ru'])
+    expect((await call(server, '/api/tests/questions/labor')).status).toBe(401)
+  })
+
+  it('does not reveal the right answers of a failed attempt', async () => {
+    const t = await register(server, 'probe@example.com')
+    const res = await call(server, '/api/tests/attempts/labor', { method: 'POST', token: t, body: { answers: Array(15).fill(3) } })
+    const lists = [res.json.attempt, ...res.json.attempts, ...(await call(server, '/api/tests/attempts/labor', { token: t })).json.attempts]
+    for (const attempt of lists) {
+      expect(Object.keys(attempt.result).sort()).toEqual(['correctCount', 'percent', 'total'])
+    }
+  })
+
+  it('answers a refusal with a code the client can translate', async () => {
+    const res = await call(server, '/api/auth/login', { method: 'POST', body: { email, password: 'wrong-password' } })
+    expect(res.json.code).toBe('BAD_CREDENTIALS')
+    expect((await call(server, '/api/certificate', { token })).json.code).toBe('NOT_READY')
+  })
+
   it('does not let the client mark tests as passed', async () => {
     const keys = (await call(server, '/api/tests/meta')).json.values.map((v) => v.key)
     await call(server, '/api/progress', { method: 'POST', token, body: { completedTaskIds: [1, 2, 3, 4, 5], passedTestKeys: keys } })

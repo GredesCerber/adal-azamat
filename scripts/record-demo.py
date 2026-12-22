@@ -1,4 +1,4 @@
-"""Records docs/screenshots/*.png and docs/demo/demo.gif from a running app.
+"""Records docs/screenshots/<lang>/*.png and docs/demo/demo-<lang>.gif from a running app.
 
 Start a server with a demo database (`npm run seed`) and the client, then:
     BASE=http://localhost:5210 python scripts/record-demo.py
@@ -35,65 +35,60 @@ def sign_in():
 
 
 def correct_answers():
-    text = (ROOT / "server" / "questions.js").read_text(encoding="utf-8")
-    return json.loads(re.search(r"labor: (\[[\d,]+\])", text).group(1))
+    text = (ROOT / "server" / "questionBank.js").read_text(encoding="utf-8")
+    labor = text.split("labor: [", 1)[1].split("independence: [", 1)[0]
+    return [int(n) for n in re.findall(r"correct: (\d)", labor)]
 
 
-def main():
-    SHOTS.mkdir(parents=True, exist_ok=True)
-    DEMO.mkdir(parents=True, exist_ok=True)
+def record(browser, lang, session):
     frames = pathlib.Path(tempfile.mkdtemp(prefix="adal-demo-"))
-    session = sign_in()
+    shots_dir = SHOTS / lang
+    shots_dir.mkdir(parents=True, exist_ok=True)
     shots = []
+    page = browser.new_page(viewport={"width": 1200, "height": 750})
+    page.goto(BASE)
+    page.evaluate("l => localStorage.setItem('lang', l)", lang)
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page(viewport={"width": 1200, "height": 750}, locale="ru-RU")
+    def frame(seconds, name=None):
+        page.wait_for_timeout(900)
+        path = frames / f"{len(shots):02}.png"
+        page.screenshot(path=path)
+        shots.append((path, seconds))
+        if name:
+            shutil.copy(path, shots_dir / f"{name}.png")
 
-        def frame(seconds, name=None):
-            page.wait_for_timeout(900)
-            path = frames / f"{len(shots):02}.png"
-            page.screenshot(path=path)
-            shots.append((path, seconds))
-            if name:
-                shutil.copy(path, SHOTS / f"{name}.png")
+    page.goto(BASE)
+    frame(2.5, "home")
+    page.goto(f"{BASE}/values")
+    frame(2, "values")
 
-        page.goto(BASE)
-        page.wait_for_timeout(2500)
-        frame(2.5, "home")
-        page.goto(f"{BASE}/values")
-        frame(2, "values")
+    page.evaluate("s => localStorage.setItem('adalazamat.session', s)", json.dumps(session))
+    page.goto(f"{BASE}/certificate")
+    page.locator("[role=progressbar]").wait_for()
+    page.wait_for_timeout(1500)
+    frame(2.5, "certificate-path")
 
-        page.evaluate("s => localStorage.setItem('adalazamat.session', s)", json.dumps(session))
-        page.goto(f"{BASE}/certificate")
-        page.get_by_text("Не пройдены тесты").wait_for()
-        frame(2.5, "certificate-locked")
+    page.goto(f"{BASE}/tests?value=labor")
+    frame(2, "tests")
+    page.locator("main button.btn-lg").click()
+    for i, answer in enumerate(correct_answers()):
+        page.locator(f"input[name=q{i}]").nth(answer).check()
+        if i == 1:
+            page.evaluate("window.scrollTo(0, 0)")
+            frame(2, "test-in-progress")
+    page.locator("form button[type=submit]").click()
+    page.locator("main h2[tabindex]").wait_for()
+    frame(3, "test-result")
 
-        page.goto(f"{BASE}/tests")
-        frame(2, "tests")
-        page.get_by_role("button", name="Начать тест").click()
-        blocks = page.locator("form div.font-semibold.mb-3 + div")
-        blocks.first.wait_for()
-        for i, answer in enumerate(correct_answers()):
-            option = blocks.nth(i).get_by_role("button").nth(answer)
-            option.scroll_into_view_if_needed()
-            option.click()
-            if i == 1:
-                page.evaluate("window.scrollTo(0, 0)")
-                frame(2, "test-in-progress")
-        page.get_by_role("button", name="Завершить тест").click()
-        page.get_by_text("Тест пройден!").wait_for()
-        page.evaluate("window.scrollTo(0, 0)")
-        page.get_by_text("Тест пройден!").scroll_into_view_if_needed()
-        frame(3, "test-result")
-
-        page.goto(f"{BASE}/certificate")
-        page.get_by_role("button", name="Скачать сертификат (PDF)").wait_for()
-        with page.expect_download() as download:
-            page.get_by_role("button", name="Скачать сертификат (PDF)").click()
-        download.value.save_as(os.environ.get("CERT_OUT", frames / "certificate.pdf"))
-        frame(3.5, "certificate-ready")
-        browser.close()
+    page.goto(f"{BASE}/certificate")
+    button = page.locator("[role=progressbar] ~ div button").first
+    button.wait_for()
+    page.wait_for_timeout(1500)
+    with page.expect_download() as download:
+        button.click()
+    download.value.save_as(os.environ.get("CERT_OUT", frames / "certificate.pdf"))
+    frame(3.5, "certificate-ready")
+    page.close()
 
     listing = frames / "list.txt"
     lines = [f"file '{path.as_posix()}'\nduration {seconds}" for path, seconds in shots]
@@ -102,10 +97,20 @@ def main():
     subprocess.run(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing),
          "-vf", "scale=900:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse",
-         "-fps_mode", "vfr", "-loop", "0", str(DEMO / "demo.gif")],
+         "-fps_mode", "vfr", "-loop", "0", str(DEMO / f"demo-{lang}.gif")],
         check=True,
     )
     shutil.rmtree(frames)
+
+
+def main():
+    """LANGS=en,ru,kk. Re-seed the database before each language: the run passes the last test."""
+    DEMO.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for lang in os.environ.get("LANGS", "en").split(","):
+            record(browser, lang, sign_in())
+        browser.close()
 
 
 if __name__ == "__main__":

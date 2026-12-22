@@ -8,22 +8,27 @@ An online course about civic values and academic integrity ("Адал азама
 pages about six values, interactive tasks, a test for each value, progress tracking and a
 PDF certificate at the end.
 
-The site is in Russian; a RU/KZ switch translates the navigation and a few headings into
-Kazakh, the course content stays Russian. The demo below is therefore recorded in Russian.
+The interface and the course content are in English, Russian and Kazakh (EN | RU | KK in the
+header). The first visit follows the browser language (English if it is none of the three) and
+the choice is remembered. Russian is the source text; the English and Kazakh translations have
+**not been checked by a native speaker**. The embedded LearningApps exercises and the official
+certificate template are not translated.
 
-![Demo: browsing the course, passing the last test, downloading the certificate](docs/demo/demo.gif)
+![Demo: browsing the course, passing the last test, downloading the certificate](docs/demo/demo-en.gif)
 
 | Home | Choosing a test | Test result |
 |---|---|---|
-| ![Home page](docs/screenshots/home.png) | ![Tests](docs/screenshots/tests.png) | ![Result](docs/screenshots/test-result.png) |
+| ![Home page](docs/screenshots/en/home.png) | ![Tests](docs/screenshots/en/tests.png) | ![Result](docs/screenshots/en/test-result.png) |
 
+Demos in other languages: [Russian](docs/demo/demo-ru.gif), [Kazakh](docs/demo/demo-kk.gif).
 All names and results in the pictures are made up.
 
 ## Features
 
 - Registration and sign-in (e-mail and password), optional e-mail domain allow-list
 - Five interactive tasks (embedded LearningApps exercises) and six tests of 15 questions
-- Progress kept on the server; attempt history with a review of every answer
+- Progress kept on the server; attempt history with a review of every answer (a failed attempt shows
+  only the score; the full review with the right answers opens after a pass)
 - A PDF certificate once all tasks are done and all tests are passed with 80% or more,
   plus a preview stamped as not valid
 
@@ -41,7 +46,8 @@ Express ── routes/{auth,progress,attempts}.js, certificate.js
 Prisma ── SQLite: User, Progress, Attempt
 ```
 
-Test answers are scored on the server, and only a scored attempt marks a test as passed.
+The question bank stays on the server: the browser gets the questions without the answers,
+sends the chosen options, and only a scored attempt marks a test as passed.
 
 ## Quick start
 
@@ -107,15 +113,16 @@ and proxies `/api/` to the server; `ecosystem.config.cjs` runs the processes wit
 |---|---|
 | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/me` | account |
 | `GET /api/progress`, `POST /api/progress` `{completedTaskIds, lastPath}` | progress |
+| `GET /api/tests/questions/:valueKey` | questions without answers |
 | `POST /api/tests/attempts/:valueKey` `{answers}` | submit a test |
 | `GET /api/tests/attempts[/:valueKey[/:id]]`, `GET /api/tests/stats`, `GET /api/tests/meta` | results |
 | `GET /api/certificate`, `GET /api/certificate/preview` | PDF |
 
 ## Limitations
 
-- A certificate is not proof of knowledge. The correct answers are part of the client
-  bundle (the review screen uses them), and completion of an interactive task is reported
-  by the browser, so a determined student can obtain one.
+- A certificate is not proof of knowledge. Completion of an interactive task (a LearningApps
+  exercise) is reported by the browser and cannot be checked by the server. Tests can be retaken
+  without limit, so the key can still be probed score by score, within the rate limit.
 - The certificate has no number or verification page, and the name on it is whatever the
   student typed at registration.
 - Sign-in tokens last 7 days, are kept in `localStorage` and cannot be revoked. There is no

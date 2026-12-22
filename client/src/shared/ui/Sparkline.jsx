@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n.jsx'
 /**
  * Sparkline mini chart used across analytics widgets on the Tests page.
  * props:
@@ -7,9 +8,10 @@
  *  - passThreshold?: optional highlight threshold (percent)
  */
 export function Sparkline({ data = [], width = 140, height = 32, stroke = '#059669', passThreshold }) {
+	const { t } = useI18n()
 	if (!data.length) {
 		return (
-			<div className="text-[10px] text-slate-400" style={{ width }}>нет данных</div>
+			<div className="text-[10px] text-slate-600" style={{ width }}>{t('chart.noData')}</div>
 		)
 	}
 
@@ -92,7 +94,7 @@ export function Sparkline({ data = [], width = 140, height = 32, stroke = '#0596
 			</svg>
 			<div className="flex flex-col leading-tight">
 				<span className={`text-[10px] font-medium ${passed ? 'text-emerald-600' : 'text-slate-600'}`}>{last}%</span>
-				{passThreshold != null && <span className="text-[9px] text-slate-400">порог {passThreshold}%</span>}
+				{passThreshold != null && <span className="text-[9px] text-slate-600">{t('chart.threshold', { value: passThreshold })}</span>}
 			</div>
 		</div>
 	)

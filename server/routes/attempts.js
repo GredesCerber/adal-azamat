@@ -1,11 +1,25 @@
 // Attempts (test results) routes
 import { addAttempt, getAttempts, getAttempt, getAllAttempts } from '../attemptsStore.js'
 import { getProgress, updateProgress } from '../progressStore.js'
-import { QUESTION_KEYS } from '../questions.js'
+import { QUESTION_KEYS, publicQuestions } from '../questions.js'
 import { attemptsLimiter } from '../rateLimit.js'
 
 function validateValueKey(valueKey) {
   return Object.prototype.hasOwnProperty.call(QUESTION_KEYS, valueKey)
+}
+
+// Until the test is passed an attempt shows only its score: per-question marks would give the whole
+// key away in a few tries. After a pass the right option comes from the current bank, because
+// attempts stored earlier may carry an older key. Their score stays as it was.
+export function review(attempt) {
+  const { id, valueKey, ts, result = {} } = attempt
+  const { total, correctCount, percent } = result
+  if (!(percent >= 80)) return { id, valueKey, ts, result: { total, correctCount, percent } }
+  const perQuestion = (result.perQuestion || []).map((row) => {
+    const correct = QUESTION_KEYS[valueKey]?.[row.idx] ?? row.correct
+    return { idx: row.idx, answer: row.answer, correct, isCorrect: row.answer === correct }
+  })
+  return { ...attempt, result: { total, correctCount, percent, perQuestion } }
 }
 
 export function registerAttemptsRoutes(app, { authMiddleware }) {
@@ -37,7 +51,7 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
       } catch (e) {
         console.warn('Auto mark passed test failed', e)
       }
-      res.json({ attempt, attempts })
+      res.json({ attempt: review(attempt), attempts: attempts.map(review) })
     } catch (e) {
       console.error('Store attempt error', e)
       res.status(500).json({ error: 'Store attempt failed' })
@@ -54,10 +68,16 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
     }
   }
 
+  app.get('/api/tests/questions/:valueKey', authMiddleware, safe(async (req, res) => {
+    const { valueKey } = req.params
+    if (!validateValueKey(valueKey)) return res.status(400).json({ error: 'Invalid value key' })
+    res.json({ questions: publicQuestions(valueKey) })
+  }))
+
   app.get('/api/tests/attempts/:valueKey', authMiddleware, safe(async (req, res) => {
     const { valueKey } = req.params
     if (!validateValueKey(valueKey)) return res.status(400).json({ error: 'Invalid value key' })
-    res.json({ attempts: await getAttempts(req.user.email, valueKey) })
+    res.json({ attempts: (await getAttempts(req.user.email, valueKey)).map(review) })
   }))
 
   app.get('/api/tests/attempts/:valueKey/:id', authMiddleware, safe(async (req, res) => {
@@ -65,11 +85,12 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
     if (!validateValueKey(valueKey)) return res.status(400).json({ error: 'Invalid value key' })
     const attempt = await getAttempt(req.user.email, valueKey, id)
     if (!attempt) return res.status(404).json({ error: 'Attempt not found' })
-    res.json({ attempt })
+    res.json({ attempt: review(attempt) })
   }))
 
   app.get('/api/tests/attempts', authMiddleware, safe(async (req, res) => {
-    res.json({ attempts: await getAllAttempts(req.user.email) })
+    const all = await getAllAttempts(req.user.email)
+    res.json({ attempts: Object.fromEntries(Object.entries(all).map(([key, list]) => [key, list.map(review)])) })
   }))
 
   // Aggregate statistics per valueKey (best %, last %, total attempts)

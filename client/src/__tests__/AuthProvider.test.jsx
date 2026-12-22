@@ -13,20 +13,20 @@ describe('AuthProvider when the server says no', () => {
   })
 
   it('shows the registration error instead of creating a browser-only account', async () => {
-    vi.spyOn(api, 'register').mockRejectedValue(refusal(400, 'Email уже зарегистрирован'))
+    vi.spyOn(api, 'register').mockRejectedValue(Object.assign(refusal(400, 'taken'), { data: { code: 'EMAIL_TAKEN' } }))
     const { result } = renderHook(() => useAuth(), { wrapper })
     let res
     await act(async () => { res = await result.current.register('a@example.com', 'demo-pass-123') })
-    expect(res).toEqual({ ok: false, error: 'Email уже зарегистрирован' })
+    expect(res).toEqual({ ok: false, errorKey: 'errors.EMAIL_TAKEN' })
     expect(result.current.user).toBeNull()
     expect(localStorage.getItem('adalazamat.users')).toBeNull()
   })
 
-  it('shows the server message for a refused login', async () => {
+  it('shows why a login was refused', async () => {
     vi.spyOn(api, 'login').mockRejectedValue(refusal(429, 'Too Many Requests'))
     const { result } = renderHook(() => useAuth(), { wrapper })
     let res
     await act(async () => { res = await result.current.login('a@example.com', 'demo-pass-123') })
-    expect(res).toEqual({ ok: false, error: 'Too Many Requests' })
+    expect(res).toEqual({ ok: false, errorKey: 'errors.RATE_LIMIT' })
   })
 })

@@ -60,7 +60,7 @@ function setAttachmentHeaders(res, baseName) {
   res.setHeader('Content-Disposition', `attachment; filename="${ascii}"`)
 }
 
-async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
+async function tryGenerateFromTemplate({ fullName, email, statusLine, locale }) {
   try {
     const templatePath = path.join(__dirname, 'templates', 'certificate_template.pdf')
     if (!fs.existsSync(templatePath)) return null
@@ -88,7 +88,7 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
       while (maxWidth && font && measure(text) > maxWidth && fontSize > (min || 8)) fontSize -= 0.5
       page.drawText(text, { x, y, size: fontSize, font: font || undefined })
     }
-    const dateStr = new Date().toLocaleDateString('ru-RU')
+    const dateStr = new Date().toLocaleDateString(locale)
     drawAuto({ text: fullName, cfg: CERT_COORDS.name })
     drawAuto({ text: statusLine, cfg: CERT_COORDS.status })
     drawAuto({ text: dateStr, cfg: CERT_COORDS.date })
@@ -103,7 +103,7 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine }) {
   }
 }
 
-async function generateFallbackPdf({ fullName, email, statusLine }) {
+async function generateFallbackPdf({ fullName, email, statusLine, locale }) {
   const doc = await PDFLibDocument.create()
   doc.registerFontkit(pdfLibFontkit)
   const page = doc.addPage([595, 842])
@@ -132,9 +132,18 @@ async function generateFallbackPdf({ fullName, email, statusLine }) {
   safeDraw('AdalAzamat Certificate', 50, 780, 20)
   safeDraw(fullName || email, 50, 740, 18)
   safeDraw(statusLine || 'Preview Certificate', 50, 710, 12)
-  safeDraw(new Date().toLocaleDateString('ru-RU'), 50, 690, 12)
+  safeDraw(new Date().toLocaleDateString(locale), 50, 690, 12)
   return await doc.save()
 }
+
+// The template itself is official and stays as it is; only the line we print on it and the date
+// follow the interface language.
+const STATUS_TEXT = {
+  ru: { locale: 'ru-RU', done: 'Все задания и тесты выполнены', preview: 'Предварительный сертификат (требуются все задания и тесты).', tasks: 'задания', tests: 'тесты' },
+  kk: { locale: 'kk-KZ', done: 'Барлық тапсырма мен тест орындалды', preview: 'Алдын ала сертификат (барлық тапсырма мен тест қажет).', tasks: 'тапсырмалар', tests: 'тесттер' },
+  en: { locale: 'en-GB', done: 'All tasks and tests are completed', preview: 'Sample certificate (all tasks and tests are required).', tasks: 'tasks', tests: 'tests' },
+}
+const textFor = (req) => STATUS_TEXT[Object.hasOwn(STATUS_TEXT, req.query.lang) ? req.query.lang : 'ru']
 
 // registerCertificateRoutes now prefers external progress accessor (getProgress) if provided
 export function registerCertificateRoutes(app, { authMiddleware, prisma, TOTAL_TASKS, getProgress }) {
@@ -155,15 +164,13 @@ export function registerCertificateRoutes(app, { authMiddleware, prisma, TOTAL_T
         const unmet = []
         if (!allTasksDone) unmet.push(`интерактивные задания (${completedCount}/${TOTAL_TASKS})`)
         if (!allTestsPassed) unmet.push(`тесты (${passedTestsCount}/${testKeys.length})`)
-        return res.status(400).json({ error: `Необходимо завершить ${unmet.join(' и ')}.` })
+        return res.status(400).json({ error: `Необходимо завершить ${unmet.join(' и ')}.`, code: 'NOT_READY' })
       }
       const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
-      const templateBytes = await tryGenerateFromTemplate({
-        fullName,
-        email,
-        statusLine: `Все задания и тесты выполнены (задания ${completedCount}/${TOTAL_TASKS}, тесты ${passedTestsCount}/${testKeys.length}).`,
-      })
-      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: `Все задания и тесты выполнены (задания ${completedCount}/${TOTAL_TASKS}, тесты ${passedTestsCount}/${testKeys.length}).` })
+      const text = textFor(req)
+      const statusLine = `${text.done} (${text.tasks} ${completedCount}/${TOTAL_TASKS}, ${text.tests} ${passedTestsCount}/${testKeys.length}).`
+      const content = { fullName, email, statusLine, locale: text.locale }
+      const bytes = (await tryGenerateFromTemplate(content)) || (await generateFallbackPdf(content))
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Cache-Control', 'no-store')
       setAttachmentHeaders(res, `certificate_${fullName || email}`)
@@ -179,12 +186,9 @@ export function registerCertificateRoutes(app, { authMiddleware, prisma, TOTAL_T
       const email = req.user.email
       const user = await client.user.findUnique({ where: { email } })
       const fullName = user?.lastName ? [user.lastName, user.firstName, user.patronymic].filter(Boolean).join(' ') : (user?.fullName || email)
-      const templateBytes = await tryGenerateFromTemplate({
-        fullName,
-        email,
-        statusLine: 'Предварительный сертификат (требуются все задания и тесты).',
-      })
-      const bytes = templateBytes || await generateFallbackPdf({ fullName, email, statusLine: 'Предварительный сертификат (требуются все задания и тесты).' })
+      const text = textFor(req)
+      const content = { fullName, email, statusLine: text.preview, locale: text.locale }
+      const bytes = (await tryGenerateFromTemplate(content)) || (await generateFallbackPdf(content))
       const stamped = await stampPreview(bytes)
       res.setHeader('Content-Type', 'application/pdf')
       res.setHeader('Cache-Control', 'no-store')

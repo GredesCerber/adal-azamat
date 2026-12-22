@@ -21,6 +21,7 @@ function Wrapper({ children }) {
 }
 
 test('renders informational intro and at least one value title', () => {
+  localStorage.setItem('lang', 'ru')
   render(<Values />, { wrapper: Wrapper })
   expect(screen.getByText(/ключевые ценности/i)).toBeTruthy()
   const headings = screen.getAllByRole('heading')
