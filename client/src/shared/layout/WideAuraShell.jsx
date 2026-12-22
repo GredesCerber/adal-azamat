@@ -37,7 +37,7 @@ export default function WideAuraShell({
 		>
 			<div className="relative w-full max-w-[1600px]">
 				{blobs && (
-					<div aria-hidden className="pointer-events-none absolute -inset-6 rounded-[4.5rem] overflow-hidden">
+					<div aria-hidden className="pointer-events-none absolute inset-0 sm:-inset-6 rounded-[4.5rem] overflow-hidden">
 						<div className="absolute -top-48 -left-40 w-[60rem] h-[60rem] bg-emerald-200/30 blur-[220px] rounded-full" />
 						<div className="absolute bottom-[-40%] right-[-25%] w-[70rem] h-[70rem] bg-blue-200/25 blur-[240px] rounded-full" />
 					</div>
