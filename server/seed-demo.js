@@ -22,9 +22,10 @@ await prisma.user.create({
     id: nanoid(),
     email: DEMO_EMAIL,
     hash: await bcrypt.hash(DEMO_PASSWORD, 10),
-    lastName: 'Демонстрационов',
-    firstName: 'Арман',
-    patronymic: 'Примерович',
+    // SEED_LANG=ru for a Russian or Kazakh demo; the default is Latin script.
+    ...(process.env.SEED_LANG === 'ru'
+      ? { lastName: 'Демонстрационов', firstName: 'Арман', patronymic: 'Примерович' }
+      : { lastName: 'Sample', firstName: 'Arman' }),
   },
 })
 await updateProgress(DEMO_EMAIL, {

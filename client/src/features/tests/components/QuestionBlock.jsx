@@ -1,32 +1,23 @@
-export function QuestionBlock({ idx, question, selected, onSelect, unanswered, qRef, forceUnansweredHighlight }) {
-  const attention = unanswered || forceUnansweredHighlight
+import { useI18n } from '../../../i18n.jsx'
+
+export function QuestionBlock({ idx, question, selected, onSelect, missing, qRef }) {
+  const { t, lang } = useI18n()
+  const [text, ...options] = question[lang]
 
   return (
-    <div
-      ref={qRef}
-      className={`relative rounded-2xl p-5 md:p-6 transition ring-1 ring-slate-200/60 bg-white shadow-sm hover:shadow-md ${attention ? 'ring-red-400 bg-red-50' : 'hover:ring-emerald-300'}`}
-    >
-      <div className="font-semibold mb-3 leading-snug text-emerald-800">{idx + 1}. {question.q}</div>
+    <fieldset ref={qRef} className={`scroll-mt-40 rounded-2xl p-4 md:p-6 ring-1 ${missing ? 'ring-red-500 bg-red-50' : 'ring-slate-200 bg-white'}`}>
+      <legend className="sr-only">{t('tests.question', { n: idx + 1 })}</legend>
+      <p className="font-semibold mb-3 leading-snug text-emerald-900">{idx + 1}. {text}</p>
       <div className="grid gap-2">
-        {question.options.map((opt, oIdx) => {
-          const isSelected = selected === oIdx
-          return (
-            <button
-              type="button"
-              key={oIdx}
-              onClick={() => onSelect(idx, oIdx)}
-              className={`text-left px-4 py-2.5 rounded-lg border transition-colors text-sm font-medium tracking-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${isSelected ? 'bg-yellow-200/90 border-yellow-400 shadow-inner' : 'bg-slate-50 hover:bg-yellow-50 border-slate-200'}`}
-            >
-              <span className="font-mono mr-2 opacity-70">{String.fromCharCode(97 + oIdx)})</span>
-              {opt}
-            </button>
-          )
-        })}
+        {options.map((option, oIdx) => (
+          <label key={oIdx} className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${selected === oIdx ? 'bg-amber-100 border-amber-600' : 'bg-slate-50 border-slate-300 hover:bg-amber-50'}`}>
+            <input type="radio" name={`q${idx}`} checked={selected === oIdx} onChange={() => onSelect(idx, oIdx)} className="h-4 w-4 shrink-0 accent-emerald-700" />
+            <span>{option}</span>
+          </label>
+        ))}
       </div>
-      {attention && (
-        <div className="mt-3 text-xs font-medium text-red-600">Ответьте на вопрос</div>
-      )}
-    </div>
+      {missing && <p role="alert" className="field-error">{t('tests.answerIt')}</p>}
+    </fieldset>
   )
 }
 

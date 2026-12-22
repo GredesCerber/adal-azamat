@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@shared/context/auth/AuthProvider.jsx'
-import { useI18n } from '../i18n.jsx'
 import { useProgress } from '@shared/context/progress/ProgressProvider.jsx'
+import { Button } from '@shared/ui/Button.jsx'
+import { Field } from '@shared/ui/Field.jsx'
+import { useI18n } from '../i18n.jsx'
 
 export default function Login() {
   const { t } = useI18n()
@@ -10,41 +12,35 @@ export default function Login() {
   const { progress } = useProgress()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState({})
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state && location.state.from) || progress.lastPath || '/'
+  const from = location.state?.from || progress.lastPath || '/'
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    setError('')
+    const found = {}
+    if (!email.trim()) found.email = 'errors.required'
+    else if (!email.includes('@')) found.email = 'errors.EMAIL_FORMAT'
+    if (!password) found.password = 'errors.required'
+    setErrors(found)
+    if (Object.keys(found).length) return
     const res = await login(email, password)
-    if (!res.ok) {
-      setError(res.error || 'Ошибка')
-    } else {
-      navigate(from)
-    }
+    if (!res.ok) setErrors({ form: res.errorKey })
+    else navigate(from)
   }
 
   return (
-    <section className="max-w-md mx-auto">
-      <h2 className="text-2xl font-semibold mb-4">{t('auth.loginTitle')}</h2>
-      <form onSubmit={onSubmit} className="space-y-3">
-        <div>
-          <label className="block text-sm font-medium">Email</label>
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full border rounded-md p-2" />
-        </div>
-        <div>
-          <label className="block text-sm font-medium">{t('auth.password')}</label>
-          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full border rounded-md p-2" />
-        </div>
-        {error && <div className="text-red-600 text-sm">{error}</div>}
-        <button disabled={loggingIn} className="inline-flex items-center justify-center rounded-md bg-red-600 px-4 py-2 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-60">
-          {t('auth.login')}
-        </button>
+    <section className="max-w-md mx-auto card card-pad">
+      <h1 className="text-2xl font-semibold mb-4">{t('auth.loginTitle')}</h1>
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        <Field label={t('auth.email')} type="email" autoComplete="email" value={email} onChange={setEmail} error={errors.email && t(errors.email)} />
+        <Field label={t('auth.password')} type="password" autoComplete="current-password" value={password} onChange={setPassword} error={errors.password && t(errors.password)} />
+        {errors.form && <p role="alert" className="field-error">{t(errors.form)}</p>}
+        <Button type="submit" disabled={loggingIn} className="w-full">{t('auth.login')}</Button>
       </form>
-      <p className="mt-3 text-sm">
-        {t('auth.noAccount')} <Link to="/register" className="text-red-700 hover:underline">{t('auth.register')}</Link>
+      <p className="mt-4 text-sm">
+        {t('auth.noAccount')} <Link to="/register" className="underline">{t('auth.register')}</Link>
       </p>
     </section>
   )

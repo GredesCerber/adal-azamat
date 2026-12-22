@@ -1,34 +1,22 @@
-import { api } from '/src/api.js'
-import { FadeIn } from '@shared/ui/FadeIn.jsx'
+import { Button } from '@shared/ui/Button.jsx'
+import { useI18n, formatDateTime } from '../../../i18n.jsx'
 
-export function AttemptsList({ activeTab, attempts, onSelectAttempt }) {
+export function AttemptsList({ attempts, onSelectAttempt }) {
+  const { t, lang } = useI18n()
   if (!attempts?.length) return null
 
   return (
-    <div className="mt-6">
-      <h3 className="font-semibold mb-2">Ваши попытки</h3>
-      <ul className="space-y-2 max-h-60 overflow-auto pr-1">
-        {[...attempts].reverse().map((a, idx) => (
-          <FadeIn as="li" key={a.id} index={idx} className="border rounded p-2 text-sm flex items-center justify-between">
+    <div>
+      <h2 className="font-semibold mb-2">{t('tests.attempts')}</h2>
+      <ul className="space-y-2 max-h-72 overflow-auto pr-1">
+        {[...attempts].reverse().map((a) => (
+          <li key={a.id} className="border rounded-lg p-3 text-sm flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div>#{a.id} • {new Date(a.ts).toLocaleString()}</div>
-              <div className="text-slate-600">{a.result.percent}% ({a.result.correctCount}/{a.result.total})</div>
+              <div>{formatDateTime(lang, a.ts)}</div>
+              <div className="text-slate-600">{t('tests.score', { correct: a.result.correctCount, total: a.result.total, percent: a.result.percent })}</div>
             </div>
-            <button
-              onClick={async () => {
-                try {
-                  const full = await api.getTestAttempt(activeTab, a.id)
-                  onSelectAttempt(full.attempt || a)
-                } catch {
-                  onSelectAttempt(a)
-                }
-              }}
-              className="ml-4 inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium bg-green-50 text-green-700 ring-1 ring-green-300 hover:bg-green-100 hover:ring-green-400 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-green-500 transition"
-            >
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              Разбор
-            </button>
-          </FadeIn>
+            <Button variant="subtle" size="sm" onClick={() => onSelectAttempt(a)}>{t('tests.review')}</Button>
+          </li>
         ))}
       </ul>
     </div>

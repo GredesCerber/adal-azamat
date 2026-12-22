@@ -1,7 +1,7 @@
 // Attempts (test results) routes
 import { addAttempt, getAttempts, getAttempt, getAllAttempts } from '../attemptsStore.js'
 import { getProgress, updateProgress } from '../progressStore.js'
-import { QUESTION_KEYS } from '../questions.js'
+import { QUESTION_KEYS, publicQuestions } from '../questions.js'
 import { attemptsLimiter } from '../rateLimit.js'
 
 function validateValueKey(valueKey) {
@@ -53,6 +53,12 @@ export function registerAttemptsRoutes(app, { authMiddleware }) {
       res.status(500).json({ error: 'Load attempts failed' })
     }
   }
+
+  app.get('/api/tests/questions/:valueKey', authMiddleware, safe(async (req, res) => {
+    const { valueKey } = req.params
+    if (!validateValueKey(valueKey)) return res.status(400).json({ error: 'Invalid value key' })
+    res.json({ questions: publicQuestions(valueKey) })
+  }))
 
   app.get('/api/tests/attempts/:valueKey', authMiddleware, safe(async (req, res) => {
     const { valueKey } = req.params

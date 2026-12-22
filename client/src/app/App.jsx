@@ -24,10 +24,11 @@ function App() {
   const location = useLocation()
   return (
     <div className="min-h-screen flex flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[400] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow">{t('common.skip')}</a>
       <Navbar />
-      <main id="main" className="flex-1 container-px max-w-6xl mx-auto py-8" role="main">
+      <main id="main" tabIndex={-1} className="flex-1 w-full container-px max-w-6xl mx-auto py-6 md:py-8">
         <AnimatedHeight key={location.pathname}>
-          <Suspense fallback={<div className="animate-pulse text-slate-500">{t('common.loading')}</div>}>
+          <Suspense fallback={<div role="status" className="animate-pulse text-slate-600">{t('common.loading')}</div>}>
             <Routes location={location}>
               <Route path="/" element={<Home />} />
               <Route path="/values" element={<Values />} />

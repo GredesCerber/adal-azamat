@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api } from '../../../api.js'
+import { errorKey } from '../../../i18n.jsx'
 import { STORAGE_KEYS } from '../../../shared/constants/storageKeys.js'
 
 const USERS_KEY = STORAGE_KEYS.USERS
@@ -16,6 +17,9 @@ function loadSession() { try { const raw = localStorage.getItem(SESSION_KEY); re
 // The browser-only account is a fallback for an unreachable server. When the server
 // answers with a refusal (4xx), its message has to reach the user.
 const isRefusal = (e) => e?.status >= 400 && e.status < 500
+
+// Same shape as a refusal from the API, so the pages translate both by code.
+const refusal = (code) => Object.assign(new Error(code), { status: 400, data: { code } })
 
 async function sha256(text) {
   if (window.crypto?.subtle) {
@@ -79,8 +83,8 @@ export function AuthProvider({ children }) {
       } catch (e) { if (isRefusal(e)) throw e }
       email = email.trim().toLowerCase()
     // Minimal validation: only require presence of '@'
-    if (!email.includes('@')) throw new Error('Неверный формат email')
-      const users = loadUsers(); if (users[email]) throw new Error('Email уже зарегистрирован')
+    if (!email.includes('@')) throw refusal('EMAIL_FORMAT')
+      const users = loadUsers(); if (users[email]) throw refusal('EMAIL_TAKEN')
       const salt = Math.random().toString(36).slice(2); const hash = await sha256(password + ':' + salt)
       const { firstName, lastName, patronymic, fullName: directFull } = profile
       const fullName = directFull || [lastName, firstName, patronymic].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()
@@ -89,7 +93,7 @@ export function AuthProvider({ children }) {
       setUser({ email, fullName, firstName: firstName||'', lastName: lastName||'', patronymic: patronymic||'' })
       mergeAnonymousProgress(email)
       return { ok: true }
-    } catch (e) { return { ok: false, error: e.message || String(e) } } finally { setRegistering(false) }
+    } catch (e) { return { ok: false, errorKey: errorKey(e) } } finally { setRegistering(false) }
   }, [])
 
   const login = useCallback(async (email, password) => {
@@ -102,13 +106,13 @@ export function AuthProvider({ children }) {
         mergeAnonymousProgress(serverUser.email)
         return { ok: true }
       } catch (e) { if (isRefusal(e)) throw e }
-  email = email.trim().toLowerCase(); const users = loadUsers(); const u = users[email]; if (!u) throw new Error('Пользователь не найден')
-  const hash = await sha256(password + ':' + u.salt); if (hash !== u.hash) throw new Error('Неправильный пароль')
+  email = email.trim().toLowerCase(); const users = loadUsers(); const u = users[email]; if (!u) throw refusal('BAD_CREDENTIALS')
+  const hash = await sha256(password + ':' + u.salt); if (hash !== u.hash) throw refusal('BAD_CREDENTIALS')
       saveSession(email, null)
       setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic })
       mergeAnonymousProgress(email)
       return { ok: true }
-    } catch (e) { return { ok: false, error: e.message || String(e) } } finally { setLoggingIn(false) }
+    } catch (e) { return { ok: false, errorKey: errorKey(e) } } finally { setLoggingIn(false) }
   }, [])
 
   const logout = useCallback(() => { localStorage.removeItem(SESSION_KEY); setUser(null) }, [])

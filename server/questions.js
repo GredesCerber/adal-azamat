@@ -1,13 +1,12 @@
-// Minimal question answer keys for scoring test attempts
-// Only correct answer indices are stored server-side to validate attempts.
-export const QUESTION_KEYS = {
-  labor: [1,1,2,1,1,0,1,1,1,1,0,1,2,0,0],
-  independence: [1,1,2,1,2,1,2,1,3,1,1,0,0,1,2],
-  unity: [1,1,1,1,0,1,1,1,1,0,0,1,0,1,1],
-  justice: [0,1,1,0,0,1,1,0,1,0,0,1,0,0,2],
-  law: [1,1,1,1,1,1,0,1,1,0,0,1,0,0,0],
-  creation: [1,1,0,0,1,0,0,0,0,1,0,0,0,0,0],
-}
+// Answer keys and the question texts both come from the bank, which never leaves the server as is.
+import { BANK } from './questionBank.js'
+
+export const QUESTION_KEYS = Object.fromEntries(
+  Object.entries(BANK).map(([key, list]) => [key, list.map((q) => q.correct)]),
+)
+
+// What a student may see before submitting: the texts, without the key.
+export const publicQuestions = (valueKey) => BANK[valueKey].map(({ ru, en, kk }) => ({ ru, en, kk }))
 
 export function scoreAttempt(valueKey, answers) {
   const correctArr = QUESTION_KEYS[valueKey] || []

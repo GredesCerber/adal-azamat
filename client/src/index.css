@@ -7,8 +7,8 @@
 :root {
   color-scheme: light;
   /* Design tokens */
-  --c-primary: #059669; /* Emerald 600 */
-  --c-primary-hover: #047857; /* Emerald 700 */
+  --c-primary: #047857; /* Emerald 700: white text on it passes AA */
+  --c-primary-hover: #065f46; /* Emerald 700 */
   --c-primary-active: #065f46; /* Emerald 800 */
   --c-on-primary: #ffffff;
   --c-accent: #2563eb; /* Blue 600 */
@@ -49,9 +49,17 @@ a {
 .btn-accent { @apply bg-[var(--c-accent)] text-[var(--c-on-accent)] hover:bg-blue-700 focus-visible:ring-blue-600; }
 .btn-ghost { @apply text-slate-600 hover:bg-slate-100 focus-visible:ring-slate-300; }
 .btn-danger { @apply bg-[var(--c-danger)] text-white hover:bg-red-700 focus-visible:ring-red-600; }
-.btn-sm { @apply px-3 py-1.5 text-sm; }
-.btn-md { @apply px-4 py-2 text-sm; }
-.btn-lg { @apply px-6 py-3 text-base; }
+.btn-sm { @apply px-3 py-1.5 text-sm min-h-[44px]; }
+.btn-md { @apply px-4 py-2 text-sm min-h-[44px]; }
+.btn-lg { @apply px-6 py-3 text-base min-h-[44px]; }
+
+/* Form fields, keyboard focus and reduced motion */
+.field { @apply mt-1 w-full min-h-[44px] rounded-lg border border-slate-400 bg-white p-2 aria-[invalid=true]:border-red-600; }
+.field-error { @apply mt-1 text-sm text-red-700; }
+:where(a, button, input, [tabindex]):focus-visible { outline: 2px solid var(--c-primary-hover); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
 
 /* Card */
 .card { @apply bg-white rounded-2xl border border-[var(--c-border)] shadow-sm transition hover:shadow-md hover:border-slate-300; }

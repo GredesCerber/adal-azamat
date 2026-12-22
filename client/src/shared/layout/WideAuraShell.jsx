@@ -28,11 +28,11 @@ export default function WideAuraShell({
 		<section
 			className={cx(
 				topGap === 'tight'
-					? 'py-8 md:py-10'
+					? 'py-2 md:py-10'
 					: topGap === 'compact'
 						? 'py-14 md:py-16'
 						: 'py-24',
-				'px-4 flex justify-center'
+				'sm:px-4 flex justify-center'
 			)}
 		>
 			<div className="relative w-full max-w-[1600px]">
@@ -44,10 +44,10 @@ export default function WideAuraShell({
 				)}
 				<div
 					className={cx(
-						'relative w-full rounded-[4rem] bg-white/65 backdrop-blur-sm ring-1 ring-emerald-100/60 shadow-[0_12px_50px_-20px_rgba(16,94,70,0.25),0_4px_18px_-8px_rgba(16,94,70,0.15)]',
+						'relative w-full rounded-3xl md:rounded-[4rem] bg-white/65 backdrop-blur-sm ring-1 ring-emerald-100/60 shadow-[0_12px_50px_-20px_rgba(16,94,70,0.25),0_4px_18px_-8px_rgba(16,94,70,0.15)]',
 						padding || (
 							topGap === 'tight'
-								? 'px-5 md:px-8 pt-8 pb-12'
+								? 'px-4 md:px-8 pt-6 md:pt-8 pb-10'
 								: topGap === 'compact'
 									? 'px-6 md:px-10 pt-10 pb-16'
 									: 'px-8 md:px-12 pt-16 pb-24'

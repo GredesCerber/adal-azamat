@@ -9,16 +9,11 @@ export default function Values() {
   const { t, lang } = useI18n()
   // We deliberately keep Values page free of test logic; only navigation & descriptions.
   useEffect(() => { try { /* legacy: progress lastPath tracking may remain optional */ window.dispatchEvent(new CustomEvent('values:visit')) } catch {} }, [])
-  // Helper to gracefully fallback if i18n key not defined
-  const tr = (key, fallback) => {
-    const val = t(key)
-    return val === key ? fallback : val
-  }
   // Static informational page – no test/attempt stats here.
   return (
-    <WideAuraShell title={tr('values.title', 'Ценности')} maxInner="max-w-5xl" topGap="tight">
+    <WideAuraShell title={t('values.title')} maxInner="max-w-5xl" topGap="tight">
       <p className="text-sm md:text-base text-slate-600 mb-10 leading-relaxed max-w-3xl mx-auto">
-        {tr('values.intro', 'На этой странице представлены ключевые ценности с кратким описанием. Выберите любую, чтобы открыть подробности, примеры и расширенное объяснение.')}
+        {t('values.intro')}
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10">
@@ -40,8 +35,8 @@ export default function Values() {
                 {v.summary[lang]}
               </p>
               <div className="mt-auto pt-4 flex justify-center">
-                <span className="text-[11px] font-medium text-emerald-700 group-hover:underline">
-                  {tr('values.readMore', 'Подробнее →')}
+                <span className="text-sm font-medium text-emerald-700 group-hover:underline">
+                  {t('values.more')}
                 </span>
               </div>
             </div>

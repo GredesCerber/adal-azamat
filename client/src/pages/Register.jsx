@@ -1,87 +1,53 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '@shared/context/auth/AuthProvider.jsx'
+import { Button } from '@shared/ui/Button.jsx'
+import { Field } from '@shared/ui/Field.jsx'
 import { useI18n } from '../i18n.jsx'
 
 export default function Register() {
   const { t } = useI18n()
   const { register, registering } = useAuth()
-  const [lastName, setLastName] = useState('')
-  const [firstName, setFirstName] = useState('')
-  const [patronymic, setPatronymic] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [emailError, setEmailError] = useState('')
+  const [form, setForm] = useState({ lastName: '', firstName: '', patronymic: '', email: '', password: '' })
+  const [errors, setErrors] = useState({})
   const navigate = useNavigate()
-
-  function normalizeEmail(e) {
-    return e.trim().toLowerCase()
-  }
-  function validateEmail(current) {
-    const e = normalizeEmail(current)
-  // Minimal validation: only require presence of '@'
-  const ok = e.includes('@')
-    if (!ok) {
-      setEmailError('Введите корректный email')
-      return false
-    }
-    setEmailError('')
-    return true
+  const set = (name) => (value) => {
+    setForm((prev) => ({ ...prev, [name]: value }))
+    setErrors((prev) => ({ ...prev, [name]: undefined, form: undefined }))
   }
 
   const onSubmit = async (e) => {
     e.preventDefault()
-    setError('')
-    const ok = validateEmail(email)
-    if (!ok) return
-  const res = await register(normalizeEmail(email), password, { firstName, lastName, patronymic })
-  if (!res.ok) setError(res.error || 'Ошибка')
+    const found = {}
+    for (const name of ['lastName', 'firstName', 'email', 'password']) if (!form[name].trim()) found[name] = 'errors.required'
+    if (!found.email && !form.email.includes('@')) found.email = 'errors.EMAIL_FORMAT'
+    if (!found.password && (form.password.length < 6 || form.password.length > 128)) found.password = 'errors.PASSWORD_LENGTH'
+    setErrors(found)
+    if (Object.keys(found).length) return
+    const { email, password, ...name } = form
+    const res = await register(email.trim().toLowerCase(), password, name)
+    if (!res.ok) setErrors({ form: res.errorKey })
     else navigate('/')
   }
 
+  const field = (name, props) => (
+    <Field label={t(`auth.${name}`)} value={form[name]} onChange={set(name)} error={errors[name] && t(errors[name])} {...props} />
+  )
+
   return (
-    <section className="max-w-md mx-auto">
-      <h2 className="text-2xl font-semibold mb-4">{t('auth.registerTitle')}</h2>
-      <form onSubmit={onSubmit} className="space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-sm font-medium">{t('auth.lastName')}</label>
-            <input type="text" required value={lastName} onChange={(e) => setLastName(e.target.value)} className="mt-1 w-full border rounded-md p-2" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">{t('auth.firstName')}</label>
-            <input type="text" required value={firstName} onChange={(e) => setFirstName(e.target.value)} className="mt-1 w-full border rounded-md p-2" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium">{t('auth.patronymic')}</label>
-            <input type="text" value={patronymic} onChange={(e) => setPatronymic(e.target.value)} className="mt-1 w-full border rounded-md p-2" />
-          </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium">Email</label>
-          <input
-            type="text"
-            required
-            value={email}
-            onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError('') }}
-            onBlur={() => validateEmail(email)}
-            className={`mt-1 w-full border rounded-md p-2 ${emailError ? 'border-red-500' : ''}`}
-            placeholder="user+tag@sub.domain.example"
-          />
-          {emailError && <div className="mt-1 text-red-600 text-sm">{emailError}</div>}
-        </div>
-        <div>
-          <label className="block text-sm font-medium">{t('auth.password')}</label>
-          <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full border rounded-md p-2" />
-        </div>
-        {error && <div className="text-red-600 text-sm">{error}</div>}
-        <button disabled={registering} className="inline-flex items-center justify-center rounded-md bg-red-600 px-4 py-2 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-60">
-          {t('auth.register')}
-        </button>
+    <section className="max-w-md mx-auto card card-pad">
+      <h1 className="text-2xl font-semibold mb-4">{t('auth.registerTitle')}</h1>
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
+        {field('lastName', { autoComplete: 'family-name' })}
+        {field('firstName', { autoComplete: 'given-name' })}
+        {field('patronymic', { autoComplete: 'additional-name' })}
+        {field('email', { type: 'email', autoComplete: 'email' })}
+        {field('password', { type: 'password', autoComplete: 'new-password', hint: t('auth.passwordHint') })}
+        {errors.form && <p role="alert" className="field-error">{t(errors.form)}</p>}
+        <Button type="submit" disabled={registering} className="w-full">{t('auth.register')}</Button>
       </form>
-      <p className="mt-3 text-sm">
-        {t('auth.haveAccount')} <Link to="/login" className="text-red-700 hover:underline">{t('auth.login')}</Link>
+      <p className="mt-4 text-sm">
+        {t('auth.haveAccount')} <Link to="/login" className="underline">{t('auth.login')}</Link>
       </p>
     </section>
   )
