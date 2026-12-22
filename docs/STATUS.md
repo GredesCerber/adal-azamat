@@ -30,6 +30,13 @@ Fixed, each with a test unless noted:
 See "Limitations" in the README. Possible next steps: serve correct answers only after
 submission; a certificate number with a verification page; React Router 7.
 
+## Before deploying over an existing database
+
+Test results forged through the old `POST /api/progress` stay in the data and still earn a
+certificate. Recompute `passedTestKeys` from stored attempts and drop task ids other than 1-5.
+This changes live data and needs the owner's yes. Accounts that existed only in a browser
+can no longer sign in while the server answers.
+
 ## Open questions for the owner
 
 - Keep the answer key in the client, or move review data to the server?

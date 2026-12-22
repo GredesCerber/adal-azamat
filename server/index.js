@@ -138,7 +138,9 @@ app.use((err, _req, res, _next) => {
 })
 
 
-const HOST = process.env.HOST || '0.0.0.0'
+// Behind a proxy the port must not be reachable directly: a direct caller could
+// send any X-Forwarded-For and it would be believed.
+const HOST = process.env.HOST || (TRUST_PROXY ? '127.0.0.1' : '0.0.0.0')
 
 app.listen(PORT, HOST, () => {
   logStartup({ questionBanks: Object.keys(QUESTION_KEYS).length, host: HOST })

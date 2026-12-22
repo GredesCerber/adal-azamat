@@ -81,7 +81,8 @@ Server settings live in `.env` in the project root; `.env.example` describes eac
 The two that matter in production:
 
 - `JWT_SECRET`: at least 32 random characters, or the server does not start
-- `TRUST_PROXY=1` when a reverse proxy (such as nginx) is in front
+- `TRUST_PROXY=1` when a reverse proxy (such as nginx) is in front; keep `HOST=127.0.0.1`
+  then, so nobody can reach the API around the proxy
 
 ## Tests and checks
 
