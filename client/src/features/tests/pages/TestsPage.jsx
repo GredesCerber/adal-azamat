@@ -46,7 +46,7 @@ export default function TestsPage() {
 
   const goTo = (idx) => {
     const block = questionRefs.current[idx]
-    block?.scrollIntoView({ block: 'center' })
+    block?.scrollIntoView?.({ block: 'center' })
     block?.querySelector('input')?.focus({ preventScroll: true })
   }
 
