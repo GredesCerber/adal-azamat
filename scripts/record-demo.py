@@ -77,7 +77,7 @@ def record(browser, lang, session):
             page.evaluate("window.scrollTo(0, 0)")
             frame(2, "test-in-progress")
     page.locator("form button[type=submit]").click()
-    page.locator("section[role=status]").wait_for()
+    page.locator("main h2[tabindex]").wait_for()
     frame(3, "test-result")
 
     page.goto(f"{BASE}/certificate")

@@ -126,7 +126,7 @@ describe('API security', () => {
     const res = await call(server, '/api/tests/attempts/labor', { method: 'POST', token: t, body: { answers: Array(15).fill(3) } })
     const lists = [res.json.attempt, ...res.json.attempts, ...(await call(server, '/api/tests/attempts/labor', { token: t })).json.attempts]
     for (const attempt of lists) {
-      for (const row of attempt.result.perQuestion) expect(row).not.toHaveProperty('correct')
+      expect(Object.keys(attempt.result).sort()).toEqual(['correctCount', 'percent', 'total'])
     }
   })
 

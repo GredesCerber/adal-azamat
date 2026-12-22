@@ -27,8 +27,8 @@ All names and results in the pictures are made up.
 
 - Registration and sign-in (e-mail and password), optional e-mail domain allow-list
 - Five interactive tasks (embedded LearningApps exercises) and six tests of 15 questions
-- Progress kept on the server; attempt history with a review of every answer (the right answers
-  are shown once the test is passed)
+- Progress kept on the server; attempt history with a review of every answer (a failed attempt shows
+  only the score; the full review with the right answers opens after a pass)
 - A PDF certificate once all tasks are done and all tests are passed with 80% or more,
   plus a preview stamped as not valid
 
@@ -121,8 +121,8 @@ and proxies `/api/` to the server; `ecosystem.config.cjs` runs the processes wit
 ## Limitations
 
 - A certificate is not proof of knowledge. Completion of an interactive task (a LearningApps
-  exercise) is reported by the browser and cannot be checked by the server. A failed test can be
-  retaken, and the review says which answers were wrong.
+  exercise) is reported by the browser and cannot be checked by the server. Tests can be retaken
+  without limit, so the key can still be probed score by score, within the rate limit.
 - The certificate has no number or verification page, and the name on it is whatever the
   student typed at registration.
 - Sign-in tokens last 7 days, are kept in `localStorage` and cannot be revoked. There is no

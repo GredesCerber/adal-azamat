@@ -8,12 +8,18 @@ function validateValueKey(valueKey) {
   return Object.prototype.hasOwnProperty.call(QUESTION_KEYS, valueKey)
 }
 
-// The right answers come with the review only once the test is passed: otherwise one throwaway
-// attempt would hand out the key for the next one.
-function review(attempt) {
-  if (attempt.result?.percent >= 80) return attempt
-  const perQuestion = (attempt.result?.perQuestion || []).map((row) => ({ idx: row.idx, answer: row.answer, isCorrect: row.isCorrect }))
-  return { ...attempt, result: { ...attempt.result, perQuestion } }
+// Until the test is passed an attempt shows only its score: per-question marks would give the whole
+// key away in a few tries. After a pass the right option comes from the current bank, because
+// attempts stored earlier may carry an older key. Their score stays as it was.
+export function review(attempt) {
+  const { id, valueKey, ts, result = {} } = attempt
+  const { total, correctCount, percent } = result
+  if (!(percent >= 80)) return { id, valueKey, ts, result: { total, correctCount, percent } }
+  const perQuestion = (result.perQuestion || []).map((row) => {
+    const correct = QUESTION_KEYS[valueKey]?.[row.idx] ?? row.correct
+    return { idx: row.idx, answer: row.answer, correct, isCorrect: row.answer === correct }
+  })
+  return { ...attempt, result: { total, correctCount, percent, perQuestion } }
 }
 
 export function registerAttemptsRoutes(app, { authMiddleware }) {

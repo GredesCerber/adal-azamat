@@ -15,7 +15,7 @@ export function AttemptsList({ attempts, onSelectAttempt }) {
               <div>{formatDateTime(lang, a.ts)}</div>
               <div className="text-slate-600">{t('tests.score', { correct: a.result.correctCount, total: a.result.total, percent: a.result.percent })}</div>
             </div>
-            <Button variant="subtle" size="sm" onClick={() => onSelectAttempt(a)}>{t('tests.review')}</Button>
+            {a.result.perQuestion && <Button variant="subtle" size="sm" onClick={() => onSelectAttempt(a)}>{t('tests.review')}</Button>}
           </li>
         ))}
       </ul>

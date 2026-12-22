@@ -8,20 +8,24 @@ UX problems found and fixed, ranked: (1) signed-in header overflowed around 1000
 8 px sideways scroll at 360 px; (5) form errors not next to fields, answer options without radio
 semantics; (6) test badges wrapping badly; typing animation and no reduced-motion support.
 
-Decisions: tests require sign-in; the right answers are shown only after passing; the browser-only
+Decisions: tests require sign-in; a failed attempt shows only the score, the review opens after passing; the browser-only
 demo account no longer scores tests; certificate template unchanged.
 
-Checks: full CI passed in WSL at b0696f9 (client 17, server 49). GitHub Actions did not start on the PR:
-the account reports a billing problem or a spending limit.
+Checks: GitHub Actions does not start (the account reports a billing problem or a spending
+limit), so `scripts/ci.sh` is run in WSL on the head of the branch; the result is in the PR.
 
-Open: native-speaker check of the Kazakh; whether to limit retakes; LearningApps tasks cannot be
+Open: native-speaker check of the Kazakh; whether to limit retakes (they are unlimited, so the key can still be
+probed by changing one answer per attempt); LearningApps tasks cannot be
 checked on the server.
 
 ## Current goal
 
-Portfolio level: clean tree, fixed security bugs, tests, docs, CI. The work is on
-`chore/portfolio`. The owner moves a clean copy to the private repository
-`GredesCerber/adal-azamat`; CI runs there for the first time after the move.
+Review and merge the draft PR from `feat/ui-i18n` (merging needs the owner's yes). The earlier
+portfolio clean-up (`chore/portfolio`) is merged into `main`.
+
+Scoring changed for six questions, where the server key on `main` was wrong (from 0: unity 9, 10,
+12, 13; creation 6, 9). Old attempts keep their old scores; their review shows the option from the
+current bank.
 
 ## Audit (2026-12-22)
 
@@ -44,8 +48,7 @@ Fixed, each with a test unless noted:
 
 ## Left open
 
-See "Limitations" in the README. Possible next steps: serve correct answers only after
-submission; a certificate number with a verification page; React Router 7.
+See "Limitations" in the README. Possible next steps: limit test retakes; a certificate number with a verification page; React Router 7.
 
 ## Before deploying over an existing database
 

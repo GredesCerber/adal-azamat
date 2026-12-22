@@ -20,14 +20,11 @@ export function AttemptReview({ attempt, questions, onClose, onRepeat }) {
             <li key={r.idx} className={`p-3 rounded-lg border ${r.isCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-red-400 bg-red-50'}`}>
               <p className="font-medium mb-1">{r.idx + 1}. {text}</p>
               <p className="text-sm"><span aria-hidden="true">{r.isCorrect ? '✓ ' : '✗ '}</span>{t('tests.yourAnswer')}: {r.answer != null ? options[r.answer] : '—'}</p>
-              {!r.isCorrect && r.correct != null && <p className="text-sm">{t('tests.rightAnswer')}: {options[r.correct]}</p>}
+              {!r.isCorrect && <p className="text-sm">{t('tests.rightAnswer')}: {options[r.correct]}</p>}
             </li>
           )
         })}
       </ol>
-      {attempt.result.perQuestion.some((r) => !r.isCorrect && r.correct == null) && (
-        <p className="mb-4 text-sm text-slate-600">{t('tests.keyHidden')}</p>
-      )}
       <div className="flex flex-wrap gap-3">
         <Button onClick={onRepeat}>{t('tests.restart')}</Button>
         <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>

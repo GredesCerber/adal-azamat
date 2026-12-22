@@ -1,11 +1,13 @@
+import { useId } from 'react'
 import { useI18n } from '../../../i18n.jsx'
 
 export function QuestionBlock({ idx, question, selected, onSelect, missing, qRef }) {
   const { t, lang } = useI18n()
   const [text, ...options] = question[lang]
+  const noteId = useId()
 
   return (
-    <fieldset ref={qRef} className={`scroll-mt-40 rounded-2xl p-4 md:p-6 ring-1 ${missing ? 'ring-red-500 bg-red-50' : 'ring-slate-200 bg-white'}`}>
+    <fieldset ref={qRef} aria-describedby={missing ? noteId : undefined} className={`scroll-mt-40 rounded-2xl p-4 md:p-6 ring-1 ${missing ? 'ring-red-500 bg-red-50' : 'ring-slate-200 bg-white'}`}>
       <legend className="float-left w-full font-semibold mb-3 leading-snug text-emerald-900">{idx + 1}. {text}</legend>
       <div className="grid gap-2 clear-both">
         {options.map((option, oIdx) => (
@@ -15,7 +17,7 @@ export function QuestionBlock({ idx, question, selected, onSelect, missing, qRef
           </label>
         ))}
       </div>
-      {missing && <p className="field-error">{t('tests.answerIt')}</p>}
+      {missing && <p id={noteId} className="field-error">{t('tests.answerIt')}</p>}
     </fieldset>
   )
 }

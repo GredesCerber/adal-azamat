@@ -11,6 +11,7 @@ import { useProgress } from '@shared/context/progress/ProgressProvider.jsx'
 import { PASS_THRESHOLD } from '@shared/constants/tests.js'
 import { useI18n, errorKey } from '../../../i18n.jsx'
 import { useTestAttempts } from '../hooks/useTestAttempts.js'
+import { readDraft, writeDraft, clearDraft, hasDraft, lastDraftKey } from '../draft.js'
 
 const CARD = 'rounded-3xl bg-white shadow-sm ring-1 ring-slate-200 p-4 sm:p-6'
 
@@ -19,21 +20,29 @@ export default function TestsPage() {
   const { user } = useAuth()
   const { isTestPassed, addPassedTestKey } = useProgress()
   const [params] = useSearchParams()
-  const [valueKey, setValueKey] = useState(() => valuesMeta.find((v) => v.key === params.get('value'))?.key || valuesMeta[0].key)
+  const [valueKey, setValueKey] = useState(() => {
+    const wanted = params.get('value') || lastDraftKey()
+    return valuesMeta.find((v) => v.key === wanted)?.key || valuesMeta[0].key
+  })
   const [view, setView] = useState('select') // select | running | result | review
   const [answers, setAnswers] = useState([])
   const [showMissing, setShowMissing] = useState(false)
   const [attempt, setAttempt] = useState(null)
   const [error, setError] = useState('')
   const questionRefs = useRef([])
+  const resultRef = useRef(null)
   const { questions, attempts, loading, loadFailed, retry, saving, submit } = useTestAttempts(valueKey, { user, addPassedTestKey })
 
   // Signing out drops whatever was on screen.
   useEffect(() => { setView('select'); setAttempt(null) }, [user?.email])
 
+  useEffect(() => { if (view === 'result') resultRef.current?.focus() }, [view])
+
   const title = (slug) => getValueBySlug(slug).title[lang]
   const current = valuesMeta.find((v) => v.key === valueKey)
   const answered = answers.filter((a) => a != null).length
+  const passed = attempt?.result.percent >= PASS_THRESHOLD
+  const saved = user ? readDraft(user.email, valueKey) : undefined
 
   const goTo = (idx) => {
     const block = questionRefs.current[idx]
@@ -42,12 +51,18 @@ export default function TestsPage() {
   }
 
   const start = () => {
-    setAnswers(Array(questions.length).fill(null))
+    setAnswers(saved?.length === questions.length ? saved : Array(questions.length).fill(null))
     setShowMissing(false)
     setError('')
     setAttempt(null)
     setView('running')
     window.scrollTo?.({ top: 0 })
+  }
+
+  const select = (question, option) => {
+    const next = answers.map((a, i) => (i === question ? option : a))
+    setAnswers(next)
+    writeDraft(user.email, valueKey, next)
   }
 
   const finish = async (event) => {
@@ -61,6 +76,7 @@ export default function TestsPage() {
     setError('')
     try {
       setAttempt(await submit(answers))
+      clearDraft(valueKey)
       setView('result')
       window.scrollTo?.({ top: 0 })
     } catch (e) {
@@ -91,12 +107,13 @@ export default function TestsPage() {
                 ))}
               </div>
               <div className="mt-5">
+                {!user && hasDraft() && <p role="alert" className="mb-2 text-sm font-medium text-amber-800">{t('tests.draftKept')}</p>}
                 {!user ? (
                   <p className="text-sm">{t('tests.signIn')} <Link to="/login" state={{ from: `/tests?value=${valueKey}` }} className="inline-flex min-h-[44px] items-center font-semibold underline">{t('auth.login')}</Link></p>
                 ) : loadFailed ? (
                   <p role="alert" className="text-sm text-red-700">{t('tests.loadError')} <Button variant="secondary" size="sm" onClick={retry}>{t('tests.retry')}</Button></p>
                 ) : (
-                  <Button size="lg" onClick={start} disabled={loading}>{loading ? t('common.loading') : t('tests.start')}</Button>
+                  <Button size="lg" onClick={start} disabled={loading}>{loading ? t('common.loading') : t(saved ? 'tests.resume' : 'tests.start')}</Button>
                 )}
               </div>
             </section>
@@ -133,7 +150,7 @@ export default function TestsPage() {
                 question={question}
                 selected={answers[idx]}
                 missing={showMissing && answers[idx] == null}
-                onSelect={(q, o) => setAnswers((prev) => prev.map((a, i) => (i === q ? o : a)))}
+                onSelect={select}
                 qRef={(el) => { questionRefs.current[idx] = el }}
               />
             ))}
@@ -146,13 +163,18 @@ export default function TestsPage() {
         )}
 
         {view === 'result' && attempt && (
-          <section className={`${CARD} text-center`} role="status">
-            <h2 className={`text-2xl font-semibold ${attempt.result.percent >= PASS_THRESHOLD ? 'text-emerald-800' : 'text-amber-800'}`}>
-              {t(attempt.result.percent >= PASS_THRESHOLD ? 'tests.resultPassed' : 'tests.resultFailed')}
+          <section className={`${CARD} text-center`}>
+            <h2 ref={resultRef} tabIndex={-1} className={`text-2xl font-semibold ${passed ? 'text-emerald-800' : 'text-amber-800'}`}>
+              {t(passed ? 'tests.resultPassed' : 'tests.resultFailed')}
             </h2>
             <p className="mt-2">{t('tests.score', { correct: attempt.result.correctCount, total: attempt.result.total, percent: attempt.result.percent })}</p>
+            {!passed && <p className="mt-2 text-sm text-slate-600">{t('tests.reread')}</p>}
             <div className="mt-5 flex flex-wrap justify-center gap-3">
-              <Button onClick={() => setView('review')}>{t('tests.review')}</Button>
+              {passed ? (
+                <Button onClick={() => setView('review')}>{t('tests.review')}</Button>
+              ) : (
+                <Button as={Link} to={`/values/${current.slug}`} className="hover:no-underline">{t('tests.readValue')}</Button>
+              )}
               <Button variant="secondary" onClick={start}>{t('tests.restart')}</Button>
               <Button variant="secondary" onClick={() => setView('select')}>{t('tests.another')}</Button>
               <Button as={Link} to="/certificate" variant="ghost" className="underline">{t('nav.certificate')}</Button>
