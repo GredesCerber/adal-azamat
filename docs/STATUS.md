@@ -11,6 +11,9 @@ semantics; (6) test badges wrapping badly; typing animation and no reduced-motio
 Decisions: tests require sign-in; the right answers are shown only after passing; the browser-only
 demo account no longer scores tests; certificate template unchanged.
 
+Checks: full CI passed in WSL at b0696f9 (client 17, server 49). GitHub Actions did not start on the PR:
+the account reports a billing problem or a spending limit.
+
 Open: native-speaker check of the Kazakh; whether to limit retakes; LearningApps tasks cannot be
 checked on the server.
 
