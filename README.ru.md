@@ -33,7 +33,7 @@ PDF-сертификат в конце.
 
 ## Стек и устройство
 
-- **Клиент** (`client/`): React 18, Vite 5, React Router 6, Tailwind CSS 3
+- **Клиент** (`client/`): React 18, Vite 7, React Router 7, Tailwind CSS 3
 - **Сервер** (`server/`): Node.js, Express 4, Prisma 6 и SQLite, JWT, bcrypt, pdf-lib
 - **Тесты**: Vitest, Testing Library, Supertest
 
@@ -122,8 +122,6 @@ bash scripts/ci.sh     # чистая установка и всё перечи�
 - Интерактивным заданиям нужен доступ к learningapps.org.
 - Кириллица в сертификате печатается, только если на сервере есть Arial или DejaVu Sans
   (`fonts-dejavu-core` на минимальном Linux) или положен `server/templates/DejaVuSans.ttf`.
-- `npm audit` всё ещё сообщает об уязвимостях в React Router 6, в инструментах Prisma и в
-  средствах разработки; их устранение требует крупных обновлений.
 
 ## Команда
 

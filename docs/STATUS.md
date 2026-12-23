@@ -46,7 +46,7 @@ Fixed, each with a test unless noted:
 
 ## Left open
 
-See "Limitations" in the README. Possible next steps: limit test retakes; a certificate number with a verification page; React Router 7.
+See "Limitations" in the README. Possible next steps: limit test retakes; a certificate number with a verification page.
 
 ## Before deploying over an existing database
 

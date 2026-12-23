@@ -16,13 +16,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.js'],
     globals: true,
-    globalTeardown: '../scripts/cleanup-tmp.mjs',
-    poolOptions: {
-      threads: {
-        minThreads: 1,
-  maxThreads: Number(process.env.VITEST_MAX_THREADS || 1),
-      },
-    },
+    maxWorkers: Number(process.env.VITEST_MAX_THREADS || 1),
     testTimeout: 90000,
     hookTimeout: 90000,
     coverage: {
