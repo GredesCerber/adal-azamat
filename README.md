@@ -51,7 +51,7 @@ sends the chosen options, and only a scored attempt marks a test as passed.
 
 ## Quick start
 
-Requirements: Node.js 22 (see `.nvmrc`; 20.19+ works) and npm.
+Requirements: Node.js 22.12+ (see `.nvmrc`; Node 20 from 20.19 works too) and npm.
 
 Linux and macOS:
 

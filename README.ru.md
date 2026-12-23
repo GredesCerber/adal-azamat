@@ -50,7 +50,7 @@ Prisma ── SQLite: User, Progress, Attempt
 
 ## Быстрый старт
 
-Нужны Node.js 22 (см. `.nvmrc`; подойдёт и 20.19+) и npm.
+Нужны Node.js 22.12+ (см. `.nvmrc`; подойдёт и Node 20, начиная с 20.19) и npm.
 
 Linux и macOS:
 
