@@ -1,6 +1,6 @@
 # Status
 
-## UI/UX and three languages (2026-12-22, branch `feat/ui-i18n`, draft PR)
+## UI/UX and three languages (2026-12-22)
 
 Done: EN/RU/KK interface and content; question bank on the server; certificate learning path.
 UX problems found and fixed, ranked: (1) signed-in header overflowed around 1000 px;
@@ -11,8 +11,7 @@ semantics; (6) test badges wrapping badly; typing animation and no reduced-motio
 Decisions: tests require sign-in; a failed attempt shows only the score, the review opens after passing; the browser-only
 demo account no longer scores tests; certificate template unchanged.
 
-Checks: GitHub Actions does not start (the account reports a billing problem or a spending
-limit), so `scripts/ci.sh` is run in WSL on the head of the branch; the result is in the PR.
+Checks: GitHub Actions runs `scripts/ci.sh` on pull requests and on `main`.
 
 Open: native-speaker check of the Kazakh; whether to limit retakes (they are unlimited, so the key can still be
 probed by changing one answer per attempt); LearningApps tasks cannot be
@@ -20,10 +19,9 @@ checked on the server.
 
 ## Current goal
 
-Review and merge the draft PR from `feat/ui-i18n` (merging needs the owner's yes). The earlier
-portfolio clean-up (`chore/portfolio`) is merged into `main`.
+None open: the portfolio clean-up and the three-language interface are in `main`.
 
-Scoring changed for six questions, where the server key on `main` was wrong (from 0: unity 9, 10,
+Scoring changed for six questions, where the earlier server key was wrong (from 0: unity 9, 10,
 12, 13; creation 6, 9). Old attempts keep their old scores; their review shows the option from the
 current bank.
 
@@ -56,23 +54,3 @@ Test results forged through the old `POST /api/progress` stay in the data and st
 certificate. Recompute `passedTestKeys` from stored attempts and drop task ids other than 1-5.
 This changes live data and needs the owner's yes. Accounts that existed only in a browser
 can no longer sign in while the server answers.
-
-## Open questions for the owner
-
-- Are the certificate template and the course texts yours to publish?
-
-## Before making this public
-
-This describes the new repository `GredesCerber/adal-azamat`, where commit e-mails are
-already replaced by GitHub noreply addresses. Check that the following is absent from its
-history, branches and pull requests:
-
-| Path in history | Kind |
-|---|---|
-| `README.md`, `deploy/nginx.conf.example` (old versions) | IP address of a real server: replace the text, not the file |
-| `server/prisma/prisma/dev.db` | database (no users) |
-| `attempts.json`, `progress.json`, `server/server/data/db.json`, `tmp-auth-db/`, `tmp-progress-routes/`, `tmp-test-attempts/`, `tmp-test-progress/` | runtime and test data; only example addresses were found |
-| two `*BIRTUTAS_TARBIE*.pdf` files in the root, `tmp/ru_pdf_text.txt` | programme documents, presumably third-party, and their extracted text |
-
-Also: ask the co-authors before publishing, and check the licence of the certificate
-template and the course texts. The old repository stays private.
