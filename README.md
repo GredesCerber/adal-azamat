@@ -34,7 +34,7 @@ All names and results in the pictures are made up.
 
 ## Stack and architecture
 
-- **Client** (`client/`): React 18, Vite 5, React Router 6, Tailwind CSS 3
+- **Client** (`client/`): React 18, Vite 7, React Router 7, Tailwind CSS 3
 - **Server** (`server/`): Node.js, Express 4, Prisma 6 with SQLite, JWT, bcrypt, pdf-lib
 - **Tests**: Vitest, Testing Library, Supertest
 
@@ -51,7 +51,7 @@ sends the chosen options, and only a scored attempt marks a test as passed.
 
 ## Quick start
 
-Requirements: Node.js 22 (see `.nvmrc`; 20.19+ works) and npm.
+Requirements: Node.js 22.12+ (see `.nvmrc`; Node 20 from 20.19 works too) and npm.
 
 Linux and macOS:
 
@@ -134,8 +134,6 @@ and proxies `/api/` to the server; `ecosystem.config.cjs` runs the processes wit
 - The interactive tasks need access to learningapps.org.
 - The certificate prints Cyrillic only if the host has Arial or DejaVu Sans
   (`fonts-dejavu-core` on a minimal Linux), or you add `server/templates/DejaVuSans.ttf`.
-- `npm audit` still reports advisories in React Router 6, in Prisma's command-line tooling
-  and in the development tools; clearing them needs major upgrades.
 
 ## Team
 

@@ -22,9 +22,9 @@
   "devDependencies": {
     "concurrently": "^9.0.0",
     "supertest": "^7.1.1",
-    "vitest": "^2.0.5"
+    "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=20.19 <23"
+    "node": "^20.19.0 || ^22.12.0"
   }
 }

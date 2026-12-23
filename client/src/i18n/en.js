@@ -61,7 +61,7 @@ export default {
     path: 'Your path', steps: 'Steps completed: {done} of {total}', remaining_one: '{count} step left to the certificate', remaining_other: '{count} steps left to the certificate',
     ready: 'All done: your certificate is ready.', tasks: 'Interactive tasks', tests: 'Tests', done: 'Done', next: 'Next step', todo: 'To do', go: 'Go',
     download: 'Download certificate (PDF)', preview: 'Download a sample', downloaded: 'Certificate downloaded.', previewDownloaded: 'Sample downloaded.',
-    templateNote: 'The official certificate template exists in one language and is not translated.',
+    templateNote: 'The certificate template exists in one language and is not translated.',
   },
   about: {
     title: 'About', intro: '"AdalAzamat" is an online course on civic values: the programme, its values and projects, interactive tasks and tests.',
