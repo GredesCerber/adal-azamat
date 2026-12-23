@@ -11,7 +11,7 @@ PDF certificate at the end.
 The interface and the course content are in English, Russian and Kazakh (EN | RU | KK in the
 header). The first visit follows the browser language (English if it is none of the three) and
 the choice is remembered. Russian is the source text; the English and Kazakh translations have
-**not been checked by a native speaker**. The embedded LearningApps exercises and the official
+**not been checked by a native speaker**. The embedded LearningApps exercises and the
 certificate template are not translated.
 
 ![Demo: browsing the course, passing the last test, downloading the certificate](docs/demo/demo-en.gif)
