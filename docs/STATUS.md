@@ -1,6 +1,16 @@
 # Status
 
-## Fixes from the review of 31 December (2026-12-31, in a draft PR)
+## Second round of fixes (2026-12-31, in a draft PR)
+
+- #3: the plain certificate page, used when the template cannot be filled in, also shrinks a long name to fit.
+- #7: pm2 starts only the API. `adal-web` served the client without the `/api` proxy, so with the default build
+  sign-in could not work on its port; nginx serves the built client. A host that already runs it keeps it until
+  `pm2 delete adal-web && pm2 save`; first check that its proxy does not point to that port.
+- The other points of both issues were fixed in the first round, below.
+
+Checks run on Linux with Node 22: `npm run lint`, `npm test`, `npm run build`. Not checked in a real browser.
+
+## Fixes from the review of 31 December (2026-12-31)
 
 - #3: the name and the status line of the certificate are centred. The status line did not touch the
   gold rule: the template's page box starts at y = 8.58, so it is printed 2.5 pt below the rule.
@@ -19,10 +29,6 @@
 
 Checks run on Linux with Node 22: `npm run lint`, `npm test`, `npm run build`. Not checked in a real browser.
 The screenshots and GIFs were not recorded again, so they show the options in the old order.
-
-Open: `adal-web` in `ecosystem.config.cjs` serves the client without an `/api` proxy, so on that port
-sign-in works only with a build made for another API origin (`VITE_API_URL`, `ALLOWED_ORIGINS`).
-Behind the nginx example it is not needed. Keep, document or remove it: the owner's choice.
 
 ## UI/UX and three languages (2026-12-22)
 

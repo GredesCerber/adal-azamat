@@ -123,13 +123,18 @@ async function generateFallbackPdf({ fullName, email, statusLine, locale }) {
     }
   }
   // Fallback sanitizer: replace non-ASCII if no font embedded
+  const hasCyrillic = Boolean(font)
+  font ||= await doc.embedFont(StandardFonts.Helvetica)
   const sanitize = (txt) => {
-    if (font) return txt || ''
+    if (hasCyrillic) return txt || ''
     return (txt || '').replace(/[^\x20-\x7E]/g, '?')
   }
   function safeDraw(text, x, y, size) {
     try {
-      page.drawText(sanitize(text), { x, y, size, font: font || undefined })
+      const line = sanitize(text)
+      // A long line shrinks to fit between the margins.
+      const fit = Math.min(1, (page.getWidth() - 2 * x) / font.widthOfTextAtSize(line, size))
+      page.drawText(line, { x, y, size: size * fit, font })
     } catch {
       /* ignore draw errors */
     }

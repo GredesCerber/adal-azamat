@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
+import fs from 'node:fs'
 import express from 'express'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
@@ -127,6 +128,26 @@ describe('Certificate routes', () => {
       }
     } finally {
       drawText.mockRestore()
+    }
+  })
+
+  it.each([['a Cyrillic font', /certificate_template\.pdf$/], ['no Cyrillic font', /certificate_template\.pdf$|\.ttf$/i]])('keeps every line on the plain page used without the template (%s)', async (_case, missing) => {
+    await prisma.user.update({ where: { id: 'u1' }, data: { fullName: 'W'.repeat(300) } })
+    await updateProgress(email, { completedTaskIds: ['t1','t2','t3'], passedTestKeys: Object.keys(QUESTION_KEYS) })
+    const existsSync = fs.existsSync
+    const exists = vi.spyOn(fs, 'existsSync').mockImplementation((file) => !missing.test(file) && existsSync(file))
+    const drawText = vi.spyOn(PDFPage.prototype, 'drawText')
+    try {
+      const res = await request(app).get('/api/certificate').set('Authorization', `Bearer ${token}`)
+      expect(res.status).toBe(200)
+      const lines = drawText.mock.calls
+      expect(lines).toHaveLength(4)
+      expect(lines[1][0]).toBe('W'.repeat(300))
+      // The page is 595 wide, with a margin of 50.
+      for (const [text, { x, size, font }] of lines) expect(x + font.widthOfTextAtSize(text, size)).toBeLessThan(546)
+    } finally {
+      drawText.mockRestore()
+      exists.mockRestore()
     }
   })
 })
