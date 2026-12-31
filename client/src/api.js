@@ -26,8 +26,9 @@ async function request(path, options = {}) {
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const url = base ? base + path : path
   const res = await fetch(url, { ...options, headers })
-  // Global 401 handling: clear session + broadcast event so app can redirect (listener optional)
-  if (res.status === 401) {
+  // Global 401 handling: clear session + broadcast event so app can redirect (listener optional).
+  // A late answer to an earlier token says nothing about the student who has signed in since.
+  if (res.status === 401 && getToken() === token) {
     try { localStorage.removeItem('adalazamat.session') } catch {}
     try { window.dispatchEvent(new CustomEvent('adalazamat:unauthorized')) } catch {}
   }

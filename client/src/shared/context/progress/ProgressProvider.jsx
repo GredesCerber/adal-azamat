@@ -17,10 +17,12 @@ export function ProgressProvider({ children }) {
   const [progress, setProgress] = useState({ completedTaskIds: [], lastPath: '/', passedTestKeys: [] })
 
   useEffect(() => {
+    let stale = false // an answer that comes after a switch belongs to the previous student
     const load = async () => {
       if (!user?.email) { setProgress({ completedTaskIds: [], lastPath: '/' }); return }
       try {
         const server = await api.getProgress()
+        if (stale) return
         const synced = {
           completedTaskIds: server.completedTaskIds || [],
           lastPath: server.lastPath || '/',
@@ -34,10 +36,12 @@ export function ProgressProvider({ children }) {
         setProgress(synced)
       } catch (e) {
         console.debug('[progress] failed to fetch server progress', e)
+        if (stale) return
         setProgress({ completedTaskIds: [], lastPath: '/' })
       }
     }
     load()
+    return () => { stale = true }
   }, [user?.email])
 
   // Dedup + throttle logic via refs (avoid re-renders):
@@ -46,6 +50,10 @@ export function ProgressProvider({ children }) {
   const lastPersistedRef = useRef(null)
   const inFlightRef = useRef(false)
   const pendingRef = useRef(null)
+  // The signed-in student: a save that ends after a switch must leave the next student's data alone.
+  const emailRef = useRef(null)
+  // A failed save is repeated with a growing delay.
+  const retryRef = useRef({ timer: null, failures: 0 })
 
   const isSameProgress = useCallback((a, b) => {
     if (!a || !b) return !a && !b
@@ -67,13 +75,18 @@ export function ProgressProvider({ children }) {
 
   // Reset snapshot when user changes (logout / login another user)
   useEffect(() => {
+    emailRef.current = user?.email
     lastPersistedRef.current = null
     inFlightRef.current = false
     pendingRef.current = null
+    const retry = retryRef.current
+    retry.failures = 0
+    return () => { emailRef.current = null; clearTimeout(retry.timer) }
   }, [user?.email])
 
   const flushQueue = useCallback(async () => {
-    if (!user?.email) return
+    const isCurrent = () => emailRef.current === user?.email
+    if (!user?.email || !isCurrent()) return
     if (inFlightRef.current) return
     inFlightRef.current = true
     try {
@@ -86,6 +99,8 @@ export function ProgressProvider({ children }) {
         pendingRef.current = null
         try {
           await api.saveProgress(next)
+          if (!isCurrent()) return
+          retryRef.current.failures = 0
           lastPersistedRef.current = {
             completedTaskIds: [...(next.completedTaskIds || [])],
             lastPath: next.lastPath,
@@ -93,15 +108,20 @@ export function ProgressProvider({ children }) {
           }
         } catch (error) {
           console.debug('[progress] save failed', error)
-          pendingRef.current = next
+          if (!isCurrent()) return
+          retryRef.current.failures += 1
+          // Repeated unless something newer came in meanwhile or the session is over (401).
+          if (error?.status !== 401) pendingRef.current ??= next
           break
         }
       }
     } finally {
-      inFlightRef.current = false
-      if (pendingRef.current) {
-        // Attempt to flush remaining work on next tick to avoid tight loop
-        setTimeout(flushQueue, 150)
+      if (isCurrent()) inFlightRef.current = false
+      if (isCurrent() && pendingRef.current) {
+        // 1, 2, 4... up to 30 seconds, so open tabs do not flood a server that is coming back
+        const retry = retryRef.current
+        clearTimeout(retry.timer)
+        retry.timer = setTimeout(flushQueue, Math.min(500 * 2 ** retry.failures, 30_000))
       }
     }
   }, [isSameProgress, user?.email])

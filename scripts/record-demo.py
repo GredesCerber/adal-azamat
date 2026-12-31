@@ -72,7 +72,7 @@ def record(browser, lang, session):
     frame(2, "tests")
     page.locator("main button.btn-lg").click()
     for i, answer in enumerate(correct_answers()):
-        page.locator(f"input[name=q{i}]").nth(answer).check()
+        page.locator(f'input[name=q{i}][value="{answer}"]').check()
         if i == 1:
             page.evaluate("window.scrollTo(0, 0)")
             frame(2, "test-in-progress")

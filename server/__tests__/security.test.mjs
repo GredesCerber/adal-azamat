@@ -214,6 +214,38 @@ describe('login rate limit', () => {
     }
     expect(statuses.slice(10)).toEqual([429, 429])
   }, 180_000)
+
+  describe('at one school address', () => {
+    const post = (server, route, email, password = 'demo-pass-123') =>
+      call(server, `/api/auth/${route}`, { method: 'POST', body: { email, password } })
+    const tally = (list) => list.reduce((all, { status }) => ({ ...all, [status]: (all[status] || 0) + 1 }), {})
+
+    it('lets a whole class sign up and sign in within a minute', async () => {
+      const server = await startServer('class')
+      const pupils = Array.from({ length: 30 }, (_, i) => `pupil${i}@example.com`)
+      expect(tally(await Promise.all(pupils.map((email) => post(server, 'register', email))))).toEqual({ 200: 30 })
+      expect(tally(await Promise.all(pupils.map((email) => post(server, 'login', email))))).toEqual({ 200: 30 })
+    }, 180_000)
+
+    it('limits wrong passwords per account, also when they are sent at once', async () => {
+      const server = await startServer('guess')
+      await register(server, 'first@example.com')
+      await register(server, 'second@example.com')
+      // Right passwords do not use the limit up.
+      for (let i = 0; i < 12; i++) expect((await post(server, 'login', 'first@example.com')).status).toBe(200)
+      const guesses = Array.from({ length: 15 }, (_, i) => post(server, 'login', i % 2 ? 'first@example.com' : ' FIRST@example.com', `guess-${i}`))
+      expect(tally(await Promise.all(guesses))).toEqual({ 401: 10, 429: 5 })
+      expect((await post(server, 'login', 'first@example.com')).status).toBe(429)
+      expect((await post(server, 'login', 'second@example.com')).status).toBe(200)
+    }, 180_000)
+
+    it('still has a ceiling for the whole address', async () => {
+      const server = await startServer('ceiling')
+      const statuses = []
+      for (let i = 0; i < 121; i++) statuses.push(await post(server, 'login', `nobody${i}@example.com`, ''))
+      expect(tally(statuses)).toEqual({ 400: 120, 429: 1 })
+    }, 180_000)
+  })
 })
 
 describe('configuration', () => {

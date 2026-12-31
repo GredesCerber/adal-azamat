@@ -1,5 +1,29 @@
 # Status
 
+## Fixes from the review of 31 December (2026-12-31, in a draft PR)
+
+- #3: the name and the status line of the certificate are centred. The status line did not touch the
+  gold rule: the template's page box starts at y = 8.58, so it is printed 2.5 pt below the rule.
+  Names of more than about 42 letters shrink to the length of the rule, long e-mails to the edge of the page.
+- #4: ten wrong passwords a minute per account and address; 120 sign-ups and sign-ins a minute per address.
+- #5: only 401 and 404 end a saved session; after another failure the profile request is repeated.
+  A late 401 for an earlier token does not touch the session of a student who signed in since.
+- #6: sign-up and sign-in during an outage ask to try again later; no browser-only account is created.
+- The browser keeps only the session. An account left there by an earlier version is removed on the next
+  visit, and that student signs up on the server. Tasks done in such an account never reached the server;
+  the progress record of the first versions (`adalazamat.progress`) stays in the browser, unused.
+- #7: growing delay after a failed progress save, no repeat after a 401 or once another student has signed in;
+  progress updates run one at a time, in one queue for all students (a queue per student was tried: with a locked
+  database the waiting updates took every connection and sign-in waited too); options shown
+  rotated by the question number; no live region around the page.
+
+Checks run on Linux with Node 22: `npm run lint`, `npm test`, `npm run build`. Not checked in a real browser.
+The screenshots and GIFs were not recorded again, so they show the options in the old order.
+
+Open: `adal-web` in `ecosystem.config.cjs` serves the client without an `/api` proxy, so on that port
+sign-in works only with a build made for another API origin (`VITE_API_URL`, `ALLOWED_ORIGINS`).
+Behind the nginx example it is not needed. Keep, document or remove it: the owner's choice.
+
 ## UI/UX and three languages (2026-12-22)
 
 Done: EN/RU/KK interface and content; question bank on the server; certificate learning path.
