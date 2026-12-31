@@ -5,24 +5,30 @@ const isTest = typeof process !== 'undefined' && process.env?.VITEST_WORKER_ID !
 const derivedBase = import.meta.env.VITE_API_URL?.replace(/\/$/, '') || ''
 const base = derivedBase || (isTest ? 'http://localhost:4510' : '')
 
-function getToken() {
+function getSession() {
   try {
-    const raw = localStorage.getItem('adalazamat.session')
-    if (!raw) return null
-    const s = JSON.parse(raw)
-    return s.serverToken || null
+    return JSON.parse(localStorage.getItem('adalazamat.session')) || {}
   } catch {
-    return null
+    return {}
   }
 }
+const getToken = () => getSession().serverToken || null
+const announceSessionEnd = () => { try { window.dispatchEvent(new CustomEvent('adalazamat:unauthorized')) } catch {} }
 
-async function request(path, options = {}) {
+// `email` names the student the request is for. Tabs share one session, so it may belong to
+// another student by now; then nothing is sent and the caller gets the same 401 as from the server.
+async function request(path, { email, ...options } = {}) {
   const headers = new Headers(options.headers || {})
   // Only set JSON content-type when sending a body
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const token = getToken()
+  const session = getSession()
+  if (email && session.email !== email) {
+    announceSessionEnd()
+    throw Object.assign(new Error('Unauthorized'), { status: 401 })
+  }
+  const token = session.serverToken || null
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const url = base ? base + path : path
   const res = await fetch(url, { ...options, headers })
@@ -30,7 +36,7 @@ async function request(path, options = {}) {
   // A late answer to an earlier token says nothing about the student who has signed in since.
   if (res.status === 401 && getToken() === token) {
     try { localStorage.removeItem('adalazamat.session') } catch {}
-    try { window.dispatchEvent(new CustomEvent('adalazamat:unauthorized')) } catch {}
+    announceSessionEnd()
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '')
@@ -52,8 +58,8 @@ export const api = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   me: () => request('/api/me'),
-  getProgress: () => request('/api/progress'),
-  saveProgress: (payload) => request('/api/progress', { method: 'POST', body: JSON.stringify(payload) }),
+  getProgress: (email) => request('/api/progress', { email }),
+  saveProgress: (payload, email) => request('/api/progress', { method: 'POST', body: JSON.stringify(payload), email }),
   getCertificate: (lang) => request(`/api/certificate?lang=${lang}`),
   getCertificatePreview: (lang) => request(`/api/certificate/preview?lang=${lang}`),
   getQuestions: (valueKey) => request(`/api/tests/questions/${valueKey}`),

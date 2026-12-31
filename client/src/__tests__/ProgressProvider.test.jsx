@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { useEffect } from 'react'
 import { renderHook, act } from '@testing-library/react'
 import { AuthProvider, useAuth } from '../shared/context/auth/AuthProvider.jsx'
 import { ProgressProvider, useProgress } from '../shared/context/progress/ProgressProvider.jsx'
@@ -97,4 +98,105 @@ describe('ProgressProvider while saving fails', () => {
       await tick(60_000)
       expect(saves.map((save) => save.ids)).toEqual([[1], [2], [2, 3]])
     })
+})
+
+describe('ProgressProvider keeps students apart', () => {
+  const session = (name) => localStorage.setItem('adalazamat.session', JSON.stringify({ email: `${name}@example.com`, serverToken: name }))
+  const nothing = { completedTaskIds: [], passedTestKeys: [], lastPath: '/' }
+  let renders
+
+  // Like the Activities page, which notes its path on every change of student.
+  const usePage = () => {
+    const all = { ...useAuth(), ...useProgress() }
+    const { setLastPath } = all
+    useEffect(() => { setLastPath('/activities') }, [setLastPath])
+    renders.push({ email: all.user?.email, ids: all.progress.completedTaskIds })
+    return all
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.restoreAllMocks()
+    vi.useFakeTimers()
+    renders = []
+    session('a')
+    vi.spyOn(api, 'me').mockResolvedValue({ user: { email: 'a@example.com' } })
+    vi.spyOn(api, 'login').mockResolvedValue({ token: 'b', user: { email: 'b@example.com' } })
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('starts empty after a switch without signing out and saves only the own progress, once loaded', async () => {
+    let answer
+    vi.spyOn(api, 'getProgress').mockResolvedValueOnce({ ...nothing, completedTaskIds: [1, 3], lastPath: '/activities' })
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+    const save = vi.spyOn(api, 'saveProgress').mockResolvedValue({ ok: true })
+    const { result } = renderHook(usePage, { wrapper })
+    await tick(0)
+    expect(result.current.progress.completedTaskIds).toEqual([1, 3])
+    const previous = result.current
+    await act(() => result.current.login('b@example.com', 'demo-pass-123'))
+    act(() => result.current.markTaskCompleted(5))
+    act(() => previous.addPassedTestKey('labor')) // a late answer to the previous student's page
+    await tick(60_000)
+    expect(renders.filter(({ email, ids }) => email === 'b@example.com' && ids.some((id) => id !== 5))).toEqual([])
+    expect(save.mock.calls.map(([body]) => body)).toEqual([])
+    answer({ ...nothing, completedTaskIds: [2] })
+    await tick(60_000)
+    const own = { completedTaskIds: [2, 5], lastPath: '/activities', passedTestKeys: [] }
+    expect(result.current.progress).toEqual(own)
+    expect(save.mock.calls.map(([body]) => body)).toEqual([own])
+  })
+
+  it('saves nothing after a failed load, repeats the load and keeps what was done meanwhile', async () => {
+    const load = vi.spyOn(api, 'getProgress').mockRejectedValue(outage())
+    const save = vi.spyOn(api, 'saveProgress').mockResolvedValue({ ok: true })
+    const { result } = renderHook(usePage, { wrapper })
+    await tick(0)
+    act(() => result.current.markTaskCompleted(4))
+    await tick(60_000)
+    expect(result.current.progress.completedTaskIds).toEqual([4])
+    expect(save.mock.calls.map(([body]) => body.completedTaskIds)).toEqual([])
+    expect(load.mock.calls.length).toBeLessThan(9)
+    load.mockResolvedValue({ ...nothing, completedTaskIds: [1] })
+    await tick(30_000)
+    expect(result.current.progress.completedTaskIds).toEqual([1, 4])
+    expect(save.mock.calls.map(([body]) => body.completedTaskIds)).toEqual([[1, 4]])
+  })
+
+  describe('in two tabs', () => {
+    let sent
+    beforeEach(() => {
+      sent = []
+      vi.spyOn(global, 'fetch').mockImplementation(async (_url, { method = 'GET', headers }) => {
+        sent.push(`${method} ${headers.get('Authorization')}`)
+        return new Response(JSON.stringify(method === 'GET' ? { ...nothing, completedTaskIds: [1], lastPath: '/activities' } : { ok: true }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        })
+      })
+    })
+
+    it('never saves with the session that another student began in the other tab', async () => {
+      const { result } = renderHook(usePage, { wrapper })
+      await tick(0)
+      act(() => result.current.markTaskCompleted(2))
+      await tick(0)
+      session('b')
+      act(() => result.current.markTaskCompleted(3))
+      await tick(60_000)
+      expect(sent).toEqual(['GET Bearer a', 'POST Bearer a'])
+      expect(result.current.user).toBeNull()
+      expect(JSON.parse(localStorage.getItem('adalazamat.session')).serverToken).toBe('b')
+    })
+
+    it.each([['another student signs in', () => session('b')], ['the student signs out', () => localStorage.clear()],
+      ['the same student signs in again', () => session('a'), 'a@example.com']])(
+      'follows the other tab when %s', async (_name, change, email) => {
+        const { result } = renderHook(usePage, { wrapper })
+        await tick(0)
+        change()
+        act(() => { window.dispatchEvent(new StorageEvent('storage')) })
+        expect(result.current.user?.email).toBe(email)
+        expect(result.current.progress.completedTaskIds).toEqual(email ? [1] : [])
+      })
+  })
 })
