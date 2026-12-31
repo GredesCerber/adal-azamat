@@ -81,7 +81,7 @@ const allowedDomains = ALLOWED_DOMAINS
 
 // === Certificate absolute coordinates (points) ===
 // A4 page (portrait) ~ width 595pt, height 842pt. Adjust these x/y numbers directly.
-// All drawing is left-aligned from x. Auto-fit will shrink font if text exceeds maxWidth.
+// Drawing starts at x, or is centred on centerX. Auto-fit will shrink font if text exceeds maxWidth.
 // To fine tune: change x/y or maxWidth; no fractions/dx math needed.
 // authMiddleware stays local; certificate helpers moved to certificate.js
 function authMiddleware(req, res, next) {

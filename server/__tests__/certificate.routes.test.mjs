@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 import jwt from 'jsonwebtoken'
+import { PDFPage } from 'pdf-lib'
 import { registerCertificateRoutes } from '../certificate.js'
 import { registerProgressRoutes } from '../routes/progress.js'
 import { initProgressStore, updateProgress, getProgress } from '../progressStore.js'
@@ -76,5 +77,27 @@ describe('Certificate routes', () => {
     const res = await request(app).get('/api/certificate').set('Authorization', `Bearer ${token}`)
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toMatch(/pdf/)
+  })
+
+  it.each(['ru', 'kk', 'en'])('centres the name and the status line, clear of the gold rule (%s)', async (lang) => {
+    await updateProgress(email, { completedTaskIds: ['t1','t2','t3'], passedTestKeys: Object.keys(QUESTION_KEYS) })
+    const drawText = vi.spyOn(PDFPage.prototype, 'drawText')
+    try {
+      for (const fullName of ['Li Bo', 'Aleksandra Konstantinova-Primerova']) {
+        await prisma.user.update({ where: { id: 'u1' }, data: { fullName } })
+        drawText.mockClear()
+        await request(app).get(`/api/certificate?lang=${lang}`).set('Authorization', `Bearer ${token}`)
+        const [[nameText, name], [statusText, status]] = drawText.mock.calls
+        expect(nameText).toBe(fullName)
+        for (const [text, { x, size, font }] of [[nameText, name], [statusText, status]]) {
+          expect(x + font.widthOfTextAtSize(text, size) / 2).toBeCloseTo(543, 0)
+        }
+        // The rule of the template takes y = 250.3 to 254.1; capitals are about 0.73 of the font size.
+        expect(name.y).toBeGreaterThan(254.1)
+        expect(status.y + status.size * 0.75).toBeLessThan(250.3)
+      }
+    } finally {
+      drawText.mockRestore()
+    }
   })
 })

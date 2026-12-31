@@ -8,9 +8,11 @@ import { getPrisma } from './prismaClient.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
+// The template's page box starts at y = 8.58, so y = 240 is 231 pt above the bottom edge of the page.
+// centerX is the middle of the headings and of the gold rule.
 const CERT_COORDS = {
-  name:   { x: 410, y: 260, size: 24, min: 16, maxWidth: 210 },
-  status: { x: 410, y: 240, size: 12, min: 10, maxWidth: 210 },
+  name:   { centerX: 543, y: 260, size: 24, min: 16, maxWidth: 210 },
+  status: { centerX: 543, y: 240, size: 12, min: 10, maxWidth: 210 },
   date:   { x: 390, y: 125, size: 12, min: 10, maxWidth: 100 },
   email:  { x: 610, y: 125, size: 11, min: 9,  maxWidth: 120 },
 }
@@ -78,15 +80,15 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine, locale }) 
     }
     const pages = pdfDoc.getPages()
     const page = pages[0]
-    const font = fontBytes ? await pdfDoc.embedFont(fontBytes, { subset: true }) : null
+    const font = fontBytes ? await pdfDoc.embedFont(fontBytes, { subset: true }) : await pdfDoc.embedFont(StandardFonts.Helvetica)
 
     function drawAuto({ text, cfg }) {
       if (!text) return
-      const { x, y, size, min, maxWidth } = cfg
+      const { x, centerX, y, size, min, maxWidth } = cfg
       let fontSize = size
-      const measure = (s) => font ? font.widthOfTextAtSize(s, fontSize) : 0
-      while (maxWidth && font && measure(text) > maxWidth && fontSize > (min || 8)) fontSize -= 0.5
-      page.drawText(text, { x, y, size: fontSize, font: font || undefined })
+      const measure = (s) => font.widthOfTextAtSize(s, fontSize)
+      while (maxWidth && measure(text) > maxWidth && fontSize > (min || 8)) fontSize -= 0.5
+      page.drawText(text, { x: x ?? centerX - measure(text) / 2, y, size: fontSize, font })
     }
     const dateStr = new Date().toLocaleDateString(locale)
     drawAuto({ text: fullName, cfg: CERT_COORDS.name })
