@@ -25,7 +25,8 @@ describe('useTestAttempts', () => {
     const { result } = renderHook(() => useTestAttempts('labor', { user, addPassedTestKey }))
     await waitFor(() => expect(result.current.questions).toHaveLength(1))
     await act(() => result.current.submit([0]))
-    expect(api.saveTestAttempt).toHaveBeenCalledWith('labor', [0])
+    expect(api.getTestAttempts).toHaveBeenCalledWith('labor', user.email)
+    expect(api.saveTestAttempt).toHaveBeenCalledWith('labor', [0], user.email)
     expect(addPassedTestKey).toHaveBeenCalledWith('labor')
   })
 
