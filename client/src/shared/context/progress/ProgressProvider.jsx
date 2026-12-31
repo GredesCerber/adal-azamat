@@ -18,8 +18,7 @@ const union = (a, b) => Array.from(new Set([...a, ...b]))
 export function ProgressProvider({ children }) {
   const { user } = useAuth()
   const email = user?.email
-  // Progress belongs to one student. After a switch it starts empty before anything is shown,
-  // and nothing is saved until this student's own progress has loaded.
+  // Progress belongs to one student. After a switch it starts empty before anything is shown.
   const [state, setState] = useState({ email, loaded: false, progress: EMPTY })
   if (state.email !== email) setState({ email, loaded: false, progress: EMPTY })
   const { progress } = state
@@ -155,7 +154,12 @@ export function ProgressProvider({ children }) {
     Promise.resolve().then(() => flushQueue()).catch(() => {})
   }, [flushQueue, isSameProgress])
 
-  useEffect(() => { if (state.loaded) persist(state.progress) }, [state, persist])
+  useEffect(() => {
+    if (state.loaded) persist(state.progress)
+    // Tasks done before the load are saved at once: the server adds them to the saved ones.
+    // Without lastPath, which would replace the saved one.
+    else if (state.progress.completedTaskIds.length) persist({ ...state.progress, lastPath: undefined })
+  }, [state, persist])
 
   // A change that comes from the previous student's page is dropped.
   const update = useCallback((change) => {
