@@ -40,7 +40,7 @@ function App() {
               <Route path="/about" element={<About />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
-              <Route path="/certificate" element={<RequireAuth fallback={<Login />}><Certificate /></RequireAuth>} />
+              <Route path="/certificate" element={<RequireAuth fallback={<Login from="/certificate" />}><Certificate /></RequireAuth>} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

@@ -94,10 +94,11 @@ export function AuthProvider({ children }) {
     setLoggingIn(true)
     try {
       const { token, user: serverUser } = await api.login({ email: email.trim().toLowerCase(), password })
+      const previous = loadSession()?.email
       saveSession(serverUser.email, token)
       setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
       mergeAnonymousProgress(serverUser.email)
-      return { ok: true }
+      return { ok: true, switched: Boolean(previous) && previous !== serverUser.email }
     } catch (e) { return { ok: false, errorKey: errorKey(e) } } finally { setLoggingIn(false) }
   }, [])
 
