@@ -28,6 +28,8 @@ export async function getProgress(email) {
 }
 
 // One update at a time: each reads, merges and writes, so two at once would drop each other's changes.
+// One queue for all students: SQLite writes one at a time anyway, and while the database is locked
+// parallel updates would hold every connection, so that sign-in and reading had to wait as well.
 let queue = Promise.resolve()
 export function updateProgress(email, changes) {
   const update = queue.then(() => mergeProgress(email, changes))

@@ -46,6 +46,8 @@ export function ProgressProvider({ children }) {
   const lastPersistedRef = useRef(null)
   const inFlightRef = useRef(false)
   const pendingRef = useRef(null)
+  // The signed-in student: a save that ends after a switch must leave the next student's data alone.
+  const emailRef = useRef(null)
   // A failed save is repeated with a growing delay.
   const retryRef = useRef({ timer: null, failures: 0 })
 
@@ -69,16 +71,18 @@ export function ProgressProvider({ children }) {
 
   // Reset snapshot when user changes (logout / login another user)
   useEffect(() => {
+    emailRef.current = user?.email
     lastPersistedRef.current = null
     inFlightRef.current = false
     pendingRef.current = null
     const retry = retryRef.current
     retry.failures = 0
-    return () => clearTimeout(retry.timer)
+    return () => { emailRef.current = null; clearTimeout(retry.timer) }
   }, [user?.email])
 
   const flushQueue = useCallback(async () => {
-    if (!user?.email) return
+    const isCurrent = () => emailRef.current === user?.email
+    if (!user?.email || !isCurrent()) return
     if (inFlightRef.current) return
     inFlightRef.current = true
     try {
@@ -91,6 +95,7 @@ export function ProgressProvider({ children }) {
         pendingRef.current = null
         try {
           await api.saveProgress(next)
+          if (!isCurrent()) return
           retryRef.current.failures = 0
           lastPersistedRef.current = {
             completedTaskIds: [...(next.completedTaskIds || [])],
@@ -99,14 +104,16 @@ export function ProgressProvider({ children }) {
           }
         } catch (error) {
           console.debug('[progress] save failed', error)
+          if (!isCurrent()) return
           retryRef.current.failures += 1
-          pendingRef.current ??= next // unless something newer came in meanwhile
+          // Repeated unless something newer came in meanwhile or the session is over (401).
+          if (error?.status !== 401) pendingRef.current ??= next
           break
         }
       }
     } finally {
-      inFlightRef.current = false
-      if (pendingRef.current) {
+      if (isCurrent()) inFlightRef.current = false
+      if (isCurrent() && pendingRef.current) {
         // 1, 2, 4... up to 30 seconds, so open tabs do not flood a server that is coming back
         const retry = retryRef.current
         clearTimeout(retry.timer)
