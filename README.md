@@ -129,8 +129,7 @@ and proxies `/api/` to the server; `ecosystem.config.cjs` runs the processes wit
   password reset and no e-mail confirmation.
 - Registration tells whether an e-mail is already taken.
 - The rate limit is kept in memory, so it covers a single server process.
-- When the server is unreachable the client falls back to a browser-only demo account;
-  nothing done there reaches the server.
+- Signing up and in needs the server; while it is unreachable the client asks to try again later.
 - The interactive tasks need access to learningapps.org.
 - The certificate prints Cyrillic only if the host has Arial or DejaVu Sans
   (`fonts-dejavu-core` on a minimal Linux), or you add `server/templates/DejaVuSans.ttf`.

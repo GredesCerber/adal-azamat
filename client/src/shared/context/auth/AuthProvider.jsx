@@ -10,12 +10,11 @@ const PROGRESS_KEY = STORAGE_KEYS.PROGRESS
 function loadUsers() {
   try { const raw = localStorage.getItem(USERS_KEY); return raw ? JSON.parse(raw) : {} } catch { return {} }
 }
-function saveUsers(users) { localStorage.setItem(USERS_KEY, JSON.stringify(users)) }
 function saveSession(email, serverToken = null) { localStorage.setItem(SESSION_KEY, JSON.stringify({ email, serverToken })) }
 function loadSession() { try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
 
-// The browser-only account is a fallback for an unreachable server. When the server
-// answers with a refusal (4xx), its message has to reach the user.
+// Accounts are created only on the server. Earlier versions also made browser-only ones; they still
+// open while the server is unreachable. A refusal (4xx) always has to reach the user.
 const isRefusal = (e) => e?.status >= 400 && e.status < 500
 
 // Same shape as a refusal from the API, so the pages translate both by code.
@@ -85,25 +84,11 @@ export function AuthProvider({ children }) {
   const register = useCallback(async (email, password, profile = {}) => {
     setRegistering(true)
     try {
-      try {
-        const payload = { email: email.trim().toLowerCase(), password, firstName: profile.firstName||'', lastName: profile.lastName||'', patronymic: profile.patronymic||'' }
-        const { token, user: serverUser } = await api.register(payload)
-        saveSession(serverUser.email, token)
-        setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
-        mergeAnonymousProgress(serverUser.email)
-        return { ok: true }
-      } catch (e) { if (isRefusal(e)) throw e }
-      email = email.trim().toLowerCase()
-    // Minimal validation: only require presence of '@'
-    if (!email.includes('@')) throw refusal('EMAIL_FORMAT')
-      const users = loadUsers(); if (users[email]) throw refusal('EMAIL_TAKEN')
-      const salt = Math.random().toString(36).slice(2); const hash = await sha256(password + ':' + salt)
-      const { firstName, lastName, patronymic, fullName: directFull } = profile
-      const fullName = directFull || [lastName, firstName, patronymic].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()
-      users[email] = { email, fullName, firstName: firstName||'', lastName: lastName||'', patronymic: patronymic||'', salt, hash }
-      saveUsers(users); saveSession(email, null)
-      setUser({ email, fullName, firstName: firstName||'', lastName: lastName||'', patronymic: patronymic||'' })
-      mergeAnonymousProgress(email)
+      const payload = { email: email.trim().toLowerCase(), password, firstName: profile.firstName||'', lastName: profile.lastName||'', patronymic: profile.patronymic||'' }
+      const { token, user: serverUser } = await api.register(payload)
+      saveSession(serverUser.email, token)
+      setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
+      mergeAnonymousProgress(serverUser.email)
       return { ok: true }
     } catch (e) { return { ok: false, errorKey: errorKey(e) } } finally { setRegistering(false) }
   }, [])
@@ -117,8 +102,8 @@ export function AuthProvider({ children }) {
         setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
         mergeAnonymousProgress(serverUser.email)
         return { ok: true }
-      } catch (e) { if (isRefusal(e)) throw e }
-  email = email.trim().toLowerCase(); const users = loadUsers(); const u = users[email]; if (!u) throw refusal('BAD_CREDENTIALS')
+      } catch (e) { if (isRefusal(e) || !loadUsers()[email.trim().toLowerCase()]) throw e }
+  email = email.trim().toLowerCase(); const u = loadUsers()[email]
   const hash = await sha256(password + ':' + u.salt); if (hash !== u.hash) throw refusal('BAD_CREDENTIALS')
       saveSession(email, null)
       setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic })

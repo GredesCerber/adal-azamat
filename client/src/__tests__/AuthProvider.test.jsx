@@ -31,6 +31,26 @@ describe('AuthProvider when the server says no', () => {
   })
 })
 
+describe('AuthProvider when the server is unreachable', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['register', new TypeError('Failed to fetch')], ['register', refusal(502, 'Bad Gateway')],
+    ['login', new TypeError('Failed to fetch')], ['login', refusal(500, 'Server error')],
+  ])('%s asks to try again later and creates no account (%s)', async (action, failure) => {
+    vi.spyOn(api, action).mockRejectedValue(failure)
+    const { result } = renderHook(() => useAuth(), { wrapper })
+    let res
+    await act(async () => { res = await result.current[action]('a@example.com', 'demo-pass-123', { firstName: 'A' }) })
+    expect(res).toEqual({ ok: false, errorKey: 'errors.OFFLINE' })
+    expect(result.current.user).toBeNull()
+    expect(localStorage).toHaveLength(0)
+  })
+})
+
 describe('AuthProvider with a saved session', () => {
   const token = () => JSON.parse(localStorage.getItem('adalazamat.session'))?.serverToken
   const tick = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
