@@ -57,8 +57,20 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const session = loadSession(); if (!session) return
     if (session.serverToken) {
-      api.me().then(res => { if (res?.user) { const u = res.user; setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic }) } }).catch(() => { localStorage.removeItem(SESSION_KEY) })
-      return
+      let timer
+      let stopped = false
+      const isCurrent = () => !stopped && loadSession()?.serverToken === session.serverToken
+      // Only the server can end a session. While it is unreachable the token stays and is tried again.
+      const restore = (delay) => {
+        if (!isCurrent()) return
+        api.me().then(res => { if (isCurrent() && res?.user) { const u = res.user; setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic }) } }).catch((e) => {
+          if (!isCurrent()) return
+          if (e?.status === 401 || e?.status === 404) localStorage.removeItem(SESSION_KEY)
+          else timer = setTimeout(restore, delay, Math.min(delay * 2, 30_000))
+        })
+      }
+      restore(1000)
+      return () => { stopped = true; clearTimeout(timer) }
     }
     if (session?.email) { const users = loadUsers(); const u = users[session.email]; if (u) setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic }) }
   }, [])
