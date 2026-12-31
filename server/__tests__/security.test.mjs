@@ -1,13 +1,16 @@
 // Black-box regression tests: they start the real server (index.js) on a free port
 // with a throwaway SQLite database, so they cover the wiring as well as the routes.
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { spawn, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import http from 'node:http'
 import net from 'node:net'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import express from 'express'
 import jwt from 'jsonwebtoken'
+import { rateLimit } from '../rateLimit.js'
 
 const serverRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const tmpDir = path.join(serverRoot, 'tmp', 'security-tests')
@@ -254,12 +257,92 @@ describe('login rate limit', () => {
       expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(60)
     }, 180_000)
 
+    it('does not count a right password whose page was reloaded before the answer', async () => {
+      const server = await startServer('reload')
+      const pupils = Array.from({ length: 20 }, (_, i) => `pupil${i}@example.com`)
+      await Promise.all(pupils.map((email) => post(server, 'register', email)))
+      // Typos of two classes leave three places.
+      for (let i = 0; i < 27; i++) expect((await post(server, 'login', `typo${i}@example.com`)).status).toBe(401)
+      const left = pupils.map((email) => fetch(`${server.base}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: 'demo-pass-123' }),
+        signal: AbortSignal.timeout(80),
+      }).then(() => 'answered', () => 'left'))
+      expect(await Promise.all(left)).toContain('left')
+      expect(tally(await Promise.all(pupils.map((email) => post(server, 'login', email))))).toEqual({ 200: 20 })
+    }, 180_000)
+
     it('still has a ceiling for the whole address', async () => {
       const server = await startServer('ceiling')
       const statuses = []
       for (let i = 0; i < 121; i++) statuses.push(await post(server, 'login', `nobody${i}@example.com`, ''))
       expect(tally(statuses)).toEqual({ 400: 120, 429: 1 })
     }, 180_000)
+  })
+})
+
+describe('rate limit that goes by the answer', () => {
+  // Two places. Each request stays open until the test answers it.
+  async function limited(key) {
+    const handling = []
+    const app = express()
+    app.get('/', rateLimit({ max: 2, key, counts: (res) => res.statusCode === 401, wait: true }), (_req, res) => { handling.push(res) })
+    const srv = app.listen(0, '127.0.0.1')
+    await new Promise((resolve) => srv.on('listening', resolve))
+    const request = () => {
+      const sent = { status: null }
+      sent.req = http.get({ port: srv.address().port, host: '127.0.0.1', agent: false }, (res) => { sent.status = res.statusCode; res.resume() })
+      sent.req.on('error', () => {})
+      return sent
+    }
+    const arrived = (n) => vi.waitFor(() => expect(handling).toHaveLength(n), 5_000)
+    // Leaves before the answer; resolves when the server has noticed.
+    const leave = async (sent, i) => {
+      sent.req.destroy()
+      await vi.waitFor(() => expect(handling[i].destroyed).toBe(true), 5_000)
+    }
+    return { handling, request, arrived, leave, close: () => { srv.closeAllConnections(); srv.close() } }
+  }
+
+  it.each([['right', 200, null], ['wrong', 401, 429]])(
+    'handles a %s password the same after the client left', async (name, status, refused) => {
+      const { handling, request, arrived, leave, close } = await limited(`left-${name}`)
+      try {
+        const first = [request(), request()]
+        await arrived(2)
+        await leave(first[0], 0)
+        await leave(first[1], 1)
+        // Waits for the two answers instead of being refused too early.
+        const next = request()
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        expect([next.status, handling.length]).toEqual([null, 2])
+        handling[0].status(status).end()
+        handling[1].status(status).end()
+        if (refused) await vi.waitFor(() => expect(next.status).toBe(refused), 5_000)
+        else await arrived(3)
+      } finally { close() }
+    })
+
+  it('frees the place of a request that is never answered, once', async () => {
+    const { handling, request, arrived, leave, close } = await limited('silent')
+    const later = vi.spyOn(globalThis, 'setTimeout')
+    try {
+      const first = [request(), request()]
+      await arrived(2)
+      const next = request()
+      await leave(first[0], 0)
+      const [free] = later.mock.calls.find(([, ms]) => ms === 30_000)
+      free()
+      free()
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      expect(next.status).toBeNull() // the second request is still open
+      handling[1].status(401).end()
+      await vi.waitFor(() => expect(next.status).toBe(429), 5_000)
+    } finally {
+      later.mockRestore()
+      close()
+    }
   })
 })
 

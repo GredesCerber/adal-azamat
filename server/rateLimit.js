@@ -2,6 +2,7 @@
 // Not production-grade (no clustering, eviction, or token bucket precision)
 
 const buckets = new Map()
+const ANSWER_GRACE_MS = 30_000
 
 // `by` narrows a bucket down within an address, for example to one account.
 // `counts` tells by the response whether the request stays counted. Every request is counted when
@@ -31,13 +32,29 @@ export function rateLimit({ windowMs = 60000, max = 30, key = 'global', by, coun
         return res.status(429).json({ error: 'Too Many Requests' })
       }
       entry.count++
-      entry.open++
-      if (counts) res.on('finish', () => { if (!counts(res)) entry.count-- })
-      // 'close' comes after 'finish', and also when the client went away.
-      res.on('close', () => {
-        entry.open--
-        for (const again of entry.waiting.splice(0)) again()
-      })
+      if (counts) {
+        entry.open++
+        let open = true
+        const free = () => {
+          if (!open) return
+          open = false
+          entry.open--
+          for (const again of entry.waiting.splice(0)) again()
+        }
+        // The answer decides, whether or not it still reaches the client: 'finish' does not come
+        // when the client went away.
+        let answered = false
+        const { end } = res
+        res.end = function (...args) {
+          if (!answered && !counts(res)) entry.count--
+          answered = true
+          const result = end.apply(this, args)
+          free()
+          return result
+        }
+        // The client went away first: the answer is still on its way, but do not wait for ever.
+        res.on('close', () => { if (!answered) setTimeout(free, ANSWER_GRACE_MS).unref() })
+      }
       next()
     }
     enter()
