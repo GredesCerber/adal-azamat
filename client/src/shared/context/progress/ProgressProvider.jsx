@@ -17,10 +17,12 @@ export function ProgressProvider({ children }) {
   const [progress, setProgress] = useState({ completedTaskIds: [], lastPath: '/', passedTestKeys: [] })
 
   useEffect(() => {
+    let stale = false // an answer that comes after a switch belongs to the previous student
     const load = async () => {
       if (!user?.email) { setProgress({ completedTaskIds: [], lastPath: '/' }); return }
       try {
         const server = await api.getProgress()
+        if (stale) return
         const synced = {
           completedTaskIds: server.completedTaskIds || [],
           lastPath: server.lastPath || '/',
@@ -34,10 +36,12 @@ export function ProgressProvider({ children }) {
         setProgress(synced)
       } catch (e) {
         console.debug('[progress] failed to fetch server progress', e)
+        if (stale) return
         setProgress({ completedTaskIds: [], lastPath: '/' })
       }
     }
     load()
+    return () => { stale = true }
   }, [user?.email])
 
   // Dedup + throttle logic via refs (avoid re-renders):

@@ -58,6 +58,20 @@ describe('ProgressProvider while saving fails', () => {
     expect(save).toHaveBeenCalledTimes(1)
   })
 
+  it('does not show the next student the progress of the previous one', async () => {
+    let answer
+    api.getProgress.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+    vi.spyOn(api, 'login').mockResolvedValue({ token: 't2', user: { email: 'b@example.com' } })
+    const { result } = renderHook(() => ({ ...useAuth(), ...useProgress() }), { wrapper })
+    await tick(0)
+    act(() => result.current.logout())
+    await act(() => result.current.login('b@example.com', 'demo-pass-123'))
+    await tick(0)
+    answer({ completedTaskIds: [1], passedTestKeys: [], lastPath: '/' })
+    await tick(0)
+    expect(result.current.progress.completedTaskIds).toEqual([])
+  })
+
   it.each([['fails', (save) => save.reject(outage())], ['succeeds', (save) => save.resolve({ ok: true })]])(
     'keeps the next student apart from a save that %s after the switch', async (_name, end) => {
       const saves = []
