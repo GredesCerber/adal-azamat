@@ -6,40 +6,56 @@ const buckets = new Map()
 // `by` narrows a bucket down within an address, for example to one account.
 // `counts` tells by the response whether the request stays counted. Every request is counted when
 // it comes in, so requests sent at once cannot slip under the limit.
-export function rateLimit({ windowMs = 60000, max = 30, key = 'global', by, counts } = {}) {
+// `wait` holds a request that finds the bucket full while some counted requests are still open:
+// they may turn out not to count. It is refused only once the bucket is full of finished ones.
+export function rateLimit({ windowMs = 60000, max = 30, key = 'global', by, counts, wait = false } = {}) {
   return function rl(req, res, next) {
     // req.ip honours X-Forwarded-For only when 'trust proxy' is configured
     const ip = req.ip || req.socket.remoteAddress || 'ip'
-    const now = Date.now()
-    if (buckets.size > 10_000) {
-      for (const [k, v] of buckets) if (now - v.start > v.windowMs) buckets.delete(k)
-    }
     const bucketKey = by ? `${key}:${ip}:${by(req)}` : `${key}:${ip}`
-    let entry = buckets.get(bucketKey)
-    if (!entry || now - entry.start > windowMs) {
-      entry = { start: now, count: 0, windowMs }
-      buckets.set(bucketKey, entry)
+    const enter = () => {
+      if (res.destroyed) return // gone while waiting
+      const now = Date.now()
+      if (buckets.size > 10_000) {
+        for (const [k, v] of buckets) if (now - v.start > v.windowMs) buckets.delete(k)
+      }
+      let entry = buckets.get(bucketKey)
+      if (!entry || now - entry.start > windowMs) {
+        entry = { start: now, count: 0, windowMs, open: 0, waiting: [] }
+        buckets.set(bucketKey, entry)
+      }
+      if (entry.count >= max) {
+        if (wait && entry.open > 0) return entry.waiting.push(enter)
+        const retry = Math.max(0, windowMs - (now - entry.start))
+        res.setHeader('Retry-After', Math.ceil(retry / 1000))
+        return res.status(429).json({ error: 'Too Many Requests' })
+      }
+      entry.count++
+      entry.open++
+      if (counts) res.on('finish', () => { if (!counts(res)) entry.count-- })
+      // 'close' comes after 'finish', and also when the client went away.
+      res.on('close', () => {
+        entry.open--
+        for (const again of entry.waiting.splice(0)) again()
+      })
+      next()
     }
-    if (entry.count >= max) {
-      const retry = Math.max(0, windowMs - (now - entry.start))
-      res.setHeader('Retry-After', Math.ceil(retry / 1000))
-      return res.status(429).json({ error: 'Too Many Requests' })
-    }
-    entry.count++
-    if (counts) res.on('finish', () => { if (!counts(res)) entry.count-- })
-    next()
+    enter()
   }
 }
 
 // Convenience wrappers
 // A school shares one public address, so the ceiling per address leaves room for a few classes
-// signing up or in within the same minute. Guessing is limited per account: ten wrong passwords.
+// signing up or in within the same minute. Wrong passwords have their own limits: ten a minute per
+// account, and thirty in five minutes per address, which a class with some typos stays under.
 export const authLimiter = rateLimit({ windowMs: 60_000, max: 120, key: 'auth' })
+const isWrongPassword = (res) => res.statusCode === 401
 export const passwordLimiter = rateLimit({
   windowMs: 60_000,
   max: 10,
   key: 'password',
   by: (req) => String(req.body?.email).trim().toLowerCase().slice(0, 254),
-  counts: (res) => res.statusCode === 401,
+  counts: isWrongPassword,
 })
+export const failedSignInLimiter = rateLimit({ windowMs: 5 * 60_000, max: 30, key: 'failed', counts: isWrongPassword, wait: true })
 export const attemptsLimiter = rateLimit({ windowMs: 30_000, max: 40, key: 'attempts' })

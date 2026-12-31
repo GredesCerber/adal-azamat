@@ -239,6 +239,21 @@ describe('login rate limit', () => {
       expect((await post(server, 'login', 'second@example.com')).status).toBe(200)
     }, 180_000)
 
+    it('counts only failed sign-ins toward the limit of the address', async () => {
+      const server = await startServer('failed')
+      const pupils = Array.from({ length: 40 }, (_, i) => `pupil${i}@example.com`)
+      const failures = (from, to) => Array.from({ length: to - from }, (_, i) => post(server, 'login', `pupil${from + i}@example.com`, 'wrong-pass'))
+      await Promise.all(pupils.map((email) => post(server, 'register', email)))
+      // Fifteen typos, then the whole class at once.
+      expect(tally(await Promise.all(failures(0, 15)))).toEqual({ 401: 15 })
+      expect(tally(await Promise.all(pupils.map((email) => post(server, 'login', email))))).toEqual({ 200: 40 })
+      expect(tally(await Promise.all(failures(15, 35)))).toEqual({ 401: 15, 429: 5 })
+      const refused = await post(server, 'login', pupils[0])
+      expect(refused.status).toBe(429)
+      expect(refused.json).toEqual({ error: 'Too Many Requests' })
+      expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(60)
+    }, 180_000)
+
     it('still has a ceiling for the whole address', async () => {
       const server = await startServer('ceiling')
       const statuses = []
