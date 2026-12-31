@@ -5,8 +5,7 @@ The project is finished: nothing is planned, only new breakage gets fixed.
 ## Waiting for the owner
 
 - Kazakh texts: a check by a native speaker.
-- Tests: whether to limit retakes. They are unlimited, so the key can still be probed by changing one answer per
-  attempt.
+- Tests: whether to limit retakes (unlimited now).
 - Certificate: whether it gets a number and a verification page.
 - Before a deployment over an existing database: see the last section.
 
