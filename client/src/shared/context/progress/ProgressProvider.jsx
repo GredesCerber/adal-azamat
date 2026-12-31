@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useAuth } from '../../context/auth/AuthProvider.jsx'
+import { useAuth, loadSession } from '../../context/auth/AuthProvider.jsx'
 import { api } from '../../../api.js'
 
 const ProgressContext = createContext({
@@ -19,8 +19,14 @@ export function ProgressProvider({ children }) {
   const { user } = useAuth()
   const email = user?.email
   // Progress belongs to one student. After a switch it starts empty before anything is shown.
-  const [state, setState] = useState({ email, loaded: false, progress: EMPTY })
-  if (state.email !== email) setState({ email, loaded: false, progress: EMPTY })
+  // `kept` waits for one student while nobody is signed in here: the student of the saved session, which
+  // the server has to confirm after a reload, or the last one signed in. Anybody else does not get it.
+  const [state, setState] = useState(() => ({ email, loaded: false, progress: EMPTY, kept: { email: loadSession()?.email, taskIds: [] } }))
+  if (state.email !== email) {
+    const kept = state.email ? { email: state.email, taskIds: state.progress.completedTaskIds } : state.kept
+    const own = kept?.email === email ? { ...EMPTY, completedTaskIds: kept.taskIds } : EMPTY
+    setState({ email, loaded: false, progress: own, kept: email ? null : kept })
+  }
   const { progress } = state
 
   useEffect(() => {
@@ -172,6 +178,10 @@ export function ProgressProvider({ children }) {
 
   const markTaskCompleted = useCallback((taskId) => {
     update(prev => (prev.completedTaskIds.includes(taskId) ? prev : { ...prev, completedTaskIds: [...prev.completedTaskIds, taskId] }))
+    // Done while the server has not confirmed the saved session yet
+    const saved = loadSession()?.email
+    setState(prev => (prev.email || !saved || prev.kept.email !== saved ? prev
+      : { ...prev, kept: { email: saved, taskIds: union(prev.kept.taskIds, [taskId]) } }))
   }, [update])
 
   const isTaskCompleted = useCallback((taskId) => progress.completedTaskIds.includes(taskId), [progress.completedTaskIds])

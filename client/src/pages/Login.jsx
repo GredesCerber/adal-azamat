@@ -6,7 +6,8 @@ import { Button } from '@shared/ui/Button.jsx'
 import { Field } from '@shared/ui/Field.jsx'
 import { useI18n } from '../i18n.jsx'
 
-export default function Login() {
+// `from`: the page that shows this form in its place
+export default function Login({ from }) {
   const { t } = useI18n()
   const { login, loggingIn } = useAuth()
   const { progress } = useProgress()
@@ -15,7 +16,6 @@ export default function Login() {
   const [errors, setErrors] = useState({})
   const navigate = useNavigate()
   const location = useLocation()
-  const from = location.state?.from || progress.lastPath || '/'
 
   const onSubmit = async (e) => {
     e.preventDefault()
@@ -30,7 +30,8 @@ export default function Login() {
     }
     const res = await login(email, password)
     if (!res.ok) setErrors({ form: res.errorKey })
-    else navigate(from)
+    // When another student was signed in, the last path is that student's.
+    else navigate(location.state?.from || from || (!res.switched && progress.lastPath) || '/')
   }
 
   return (

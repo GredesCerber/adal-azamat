@@ -8,7 +8,7 @@ const SESSION_KEY = STORAGE_KEYS.SESSION
 const PROGRESS_KEY = STORAGE_KEYS.PROGRESS
 
 function saveSession(email, serverToken) { localStorage.setItem(SESSION_KEY, JSON.stringify({ email, serverToken })) }
-function loadSession() { try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
+export function loadSession() { try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
 
 const AuthContext = createContext({ user: null, registering: false, loggingIn: false, register: async () => {}, login: async () => {}, logout: () => {} })
 
@@ -43,13 +43,18 @@ export function AuthProvider({ children }) {
     if (session.serverToken) {
       let timer
       let stopped = false
-      const isCurrent = () => !stopped && loadSession()?.serverToken === session.serverToken
-      // Only the server can end a session. While it is unreachable the token stays and is tried again.
+      // Only the server can end a session. While it is unreachable the token stays and is tried again,
+      // also with a newer one: the same student may have signed in again in another tab.
       const restore = (delay) => {
-        if (!isCurrent()) return
-        api.me().then(res => { if (isCurrent() && res?.user) { const u = res.user; setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic }) } }).catch((e) => {
-          if (!isCurrent()) return
-          if (e?.status === 401 || e?.status === 404) localStorage.removeItem(SESSION_KEY)
+        const { email, serverToken } = loadSession() || {}
+        if (stopped || email !== session.email) return
+        api.me().then(res => {
+          const u = res?.user
+          if (stopped || !u || loadSession()?.email !== u.email) return
+          setUser(prev => (prev?.email === u.email ? prev : { email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic }))
+        }).catch((e) => {
+          if (stopped) return
+          if ((e?.status === 401 || e?.status === 404) && loadSession()?.serverToken === serverToken) localStorage.removeItem(SESSION_KEY)
           else timer = setTimeout(restore, delay, Math.min(delay * 2, 30_000))
         })
       }
@@ -89,10 +94,11 @@ export function AuthProvider({ children }) {
     setLoggingIn(true)
     try {
       const { token, user: serverUser } = await api.login({ email: email.trim().toLowerCase(), password })
+      const previous = loadSession()?.email
       saveSession(serverUser.email, token)
       setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
       mergeAnonymousProgress(serverUser.email)
-      return { ok: true }
+      return { ok: true, switched: Boolean(previous) && previous !== serverUser.email }
     } catch (e) { return { ok: false, errorKey: errorKey(e) } } finally { setLoggingIn(false) }
   }, [])
 
