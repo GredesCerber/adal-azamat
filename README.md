@@ -104,7 +104,7 @@ bash scripts/ci.sh     # clean install and all of the above, as CI does
 ## Production
 
 `npm run build` writes the client to `client/dist/`. `deploy/nginx.conf.example` serves it
-and proxies `/api/` to the server; `ecosystem.config.cjs` runs the processes with pm2
+and proxies `/api/` to the server; `ecosystem.config.cjs` runs the server with pm2
 (`npm run start:pm2`).
 
 ## API

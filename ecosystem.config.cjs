@@ -1,5 +1,5 @@
-// pm2: the API and the built client. The API reads the root .env itself.
-// Run `npm run build` first.
+// pm2: the API. It reads the root .env itself.
+// The built client (`npm run build`) is served by nginx, see deploy/nginx.conf.example.
 module.exports = {
   apps: [
     {
@@ -10,13 +10,6 @@ module.exports = {
       autorestart: true,
       max_memory_restart: '300M',
       time: true,
-    },
-    {
-      name: 'adal-web',
-      script: 'npx',
-      args: `serve -s client/dist -l ${process.env.VITE_PORT || 5210}`,
-      autorestart: true,
-      max_memory_restart: '200M',
     },
   ],
 }

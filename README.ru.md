@@ -103,7 +103,7 @@ bash scripts/ci.sh     # чистая установка и всё перечи�
 ## Развёртывание
 
 `npm run build` собирает клиент в `client/dist/`. `deploy/nginx.conf.example` раздаёт его и
-проксирует `/api/` на сервер; `ecosystem.config.cjs` запускает процессы через pm2
+проксирует `/api/` на сервер; `ecosystem.config.cjs` запускает сервер через pm2
 (`npm run start:pm2`).
 
 ## Ограничения
