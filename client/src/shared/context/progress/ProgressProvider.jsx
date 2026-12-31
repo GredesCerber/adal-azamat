@@ -46,6 +46,8 @@ export function ProgressProvider({ children }) {
   const lastPersistedRef = useRef(null)
   const inFlightRef = useRef(false)
   const pendingRef = useRef(null)
+  // A failed save is repeated with a growing delay.
+  const retryRef = useRef({ timer: null, failures: 0 })
 
   const isSameProgress = useCallback((a, b) => {
     if (!a || !b) return !a && !b
@@ -70,6 +72,9 @@ export function ProgressProvider({ children }) {
     lastPersistedRef.current = null
     inFlightRef.current = false
     pendingRef.current = null
+    const retry = retryRef.current
+    retry.failures = 0
+    return () => clearTimeout(retry.timer)
   }, [user?.email])
 
   const flushQueue = useCallback(async () => {
@@ -86,6 +91,7 @@ export function ProgressProvider({ children }) {
         pendingRef.current = null
         try {
           await api.saveProgress(next)
+          retryRef.current.failures = 0
           lastPersistedRef.current = {
             completedTaskIds: [...(next.completedTaskIds || [])],
             lastPath: next.lastPath,
@@ -93,15 +99,18 @@ export function ProgressProvider({ children }) {
           }
         } catch (error) {
           console.debug('[progress] save failed', error)
-          pendingRef.current = next
+          retryRef.current.failures += 1
+          pendingRef.current ??= next // unless something newer came in meanwhile
           break
         }
       }
     } finally {
       inFlightRef.current = false
       if (pendingRef.current) {
-        // Attempt to flush remaining work on next tick to avoid tight loop
-        setTimeout(flushQueue, 150)
+        // 1, 2, 4... up to 30 seconds, so open tabs do not flood a server that is coming back
+        const retry = retryRef.current
+        clearTimeout(retry.timer)
+        retry.timer = setTimeout(flushQueue, Math.min(500 * 2 ** retry.failures, 30_000))
       }
     }
   }, [isSameProgress, user?.email])

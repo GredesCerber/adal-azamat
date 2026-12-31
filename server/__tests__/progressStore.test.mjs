@@ -41,4 +41,13 @@ describe('progressStore', () => {
     const progress = await getProgress(email)
     expect(progress.lastPath).toBe('/second')
   })
+
+  it('keeps every change when updates come in at once, also after a failed one', async () => {
+    await prisma.user.create({ data: { id: 'u1', email, hash: 'hash' } })
+    const failed = updateProgress('ghost@example.com', { passedTestKeys: ['x'] })
+    const updates = ['a','b','c','d'].map((key) => updateProgress(email, { passedTestKeys: [key] }))
+    await expect(failed).rejects.toThrow()
+    await Promise.all(updates)
+    expect((await getProgress(email)).passedTestKeys.sort()).toEqual(['a','b','c','d'])
+  })
 })

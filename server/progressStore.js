@@ -27,7 +27,15 @@ export async function getProgress(email) {
   return normalizeProgress(progress)
 }
 
-export async function updateProgress(email, { completedTaskIds = [], lastPath, passedTestKeys = [] } = {}) {
+// One update at a time: each reads, merges and writes, so two at once would drop each other's changes.
+let queue = Promise.resolve()
+export function updateProgress(email, changes) {
+  const update = queue.then(() => mergeProgress(email, changes))
+  queue = update.catch(() => {})
+  return update
+}
+
+async function mergeProgress(email, { completedTaskIds = [], lastPath, passedTestKeys = [] } = {}) {
   const prisma = getPrisma()
   const user = await findUser(prisma, email)
   if (!user) throw new Error('User not found for progress')

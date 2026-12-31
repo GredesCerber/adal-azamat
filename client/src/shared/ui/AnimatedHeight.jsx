@@ -62,7 +62,7 @@ export function AnimatedHeight({ children, duration = 320, easing = 'cubic-bezie
   }, [duration, easing, forceAnimate])
 
   return (
-    <div ref={outerRef} className={className} aria-live="polite">
+    <div ref={outerRef} className={className}>
       <div ref={innerRef}>
         {children}
       </div>
