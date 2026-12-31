@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import { nanoid } from 'nanoid'
-import { authLimiter } from '../rateLimit.js'
+import { authLimiter, passwordLimiter } from '../rateLimit.js'
 import { getPrisma } from '../prismaClient.js'
 
 // Registers auth related routes: register, login, me
@@ -67,7 +67,7 @@ export function registerAuthRoutes(app, { JWT_SECRET, allowedDomains, authMiddle
     }
   })
 
-  app.post('/api/auth/login', authLimiter, async (req, res) => {
+  app.post('/api/auth/login', authLimiter, passwordLimiter, async (req, res) => {
     try {
       const prisma = getPrisma()
       let { email, password } = req.body || {}
