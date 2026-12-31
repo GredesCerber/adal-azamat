@@ -5,32 +5,33 @@ import { PASS_THRESHOLD } from '@shared/constants/tests.js'
 // Questions and past attempts of one test. The server holds the answer key: it scores an
 // attempt and returns the review.
 export function useTestAttempts(valueKey, { user, addPassedTestKey }) {
+  const email = user?.email
   const [data, setData] = useState({ key: null, questions: [], attempts: [] })
   const [loadFailed, setLoadFailed] = useState(false)
   const [reload, setReload] = useState(0)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
-    if (!user) return undefined
+    if (!email) return undefined
     let ignore = false
     setLoadFailed(false)
-    Promise.all([api.getQuestions(valueKey), api.getTestAttempts(valueKey)])
+    Promise.all([api.getQuestions(valueKey), api.getTestAttempts(valueKey, email)])
       .then(([q, a]) => { if (!ignore) setData({ key: valueKey, questions: q.questions, attempts: a.attempts || [] }) })
       .catch(() => { if (!ignore) setLoadFailed(true) })
     return () => { ignore = true }
-  }, [valueKey, user?.email, reload]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [valueKey, email, reload])
 
   const submit = useCallback(async (answers) => {
     setSaving(true)
     try {
-      const { attempt, attempts } = await api.saveTestAttempt(valueKey, answers)
+      const { attempt, attempts } = await api.saveTestAttempt(valueKey, answers, email)
       setData((prev) => ({ ...prev, attempts }))
       if (attempt.result.percent >= PASS_THRESHOLD) addPassedTestKey(valueKey)
       return attempt
     } finally {
       setSaving(false)
     }
-  }, [valueKey, addPassedTestKey])
+  }, [valueKey, email, addPassedTestKey])
 
   const ready = Boolean(user) && data.key === valueKey
   return {

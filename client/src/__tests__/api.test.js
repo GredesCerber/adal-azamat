@@ -49,6 +49,18 @@ describe('api wrapper', () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(events)
   })
 
+  it.each([
+    ['getProgress', []], ['saveProgress', [{}]], ['getTestAttempts', ['labor']], ['saveTestAttempt', ['labor', [0]]],
+    ['getCertificate', ['en']], ['getCertificatePreview', ['en']],
+  ])('%s goes out only with the session of its student', async (name, args) => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(async () => new Response('ok'))
+    localStorage.setItem('adalazamat.session', JSON.stringify({ email: 'b@example.com', serverToken: 'b' }))
+    await expect(api[name](...args, 'a@example.com')).rejects.toMatchObject({ status: 401 })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await api[name](...args, 'b@example.com')
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('returns text for non-json', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(new Response('plain text', { status: 200, headers: { 'Content-Type': 'text/plain' } }))
     const txt = await api.health()

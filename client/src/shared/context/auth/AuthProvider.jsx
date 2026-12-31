@@ -61,9 +61,16 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const handleUnauthorized = () => { setUser(null) }
-    window.addEventListener('adalazamat:unauthorized', handleUnauthorized)
-    return () => window.removeEventListener('adalazamat:unauthorized', handleUnauthorized)
+    // Signed out here once the saved session is gone or another student's, and back in when the
+    // same student returns: all tabs share it, and `storage` tells that another tab changed it.
+    let last = null
+    const checkSession = () => { setUser((prev) => { last = prev ?? last; return last?.email === loadSession()?.email ? last : null }) }
+    window.addEventListener('adalazamat:unauthorized', checkSession)
+    window.addEventListener('storage', checkSession)
+    return () => {
+      window.removeEventListener('adalazamat:unauthorized', checkSession)
+      window.removeEventListener('storage', checkSession)
+    }
   }, [])
 
   const register = useCallback(async (email, password, profile = {}) => {

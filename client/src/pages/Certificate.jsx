@@ -32,7 +32,7 @@ export default function Certificate() {
     setStatus(null)
     setBusy(kind)
     try {
-      const res = await (kind === 'preview' ? api.getCertificatePreview(lang) : api.getCertificate(lang))
+      const res = await (kind === 'preview' ? api.getCertificatePreview(lang, user.email) : api.getCertificate(lang, user.email))
       const url = URL.createObjectURL(await res.blob())
       const a = document.createElement('a')
       a.href = url
