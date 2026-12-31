@@ -180,6 +180,97 @@ describe('ProgressProvider keeps students apart', () => {
     expect(save.mock.calls.map(([body]) => body.completedTaskIds)).toEqual([[4], [1, 4]])
   })
 
+  describe('before the server has confirmed the saved session', () => {
+    let save
+    beforeEach(() => {
+      api.me.mockRejectedValue(outage())
+      vi.spyOn(api, 'getProgress').mockResolvedValue({ ...nothing, completedTaskIds: [1] })
+      save = vi.spyOn(api, 'saveProgress').mockResolvedValue({ ok: true })
+    })
+
+    it('keeps a task done meanwhile and saves it once the same student is confirmed', async () => {
+      const { result } = renderHook(usePage, { wrapper })
+      await tick(0)
+      act(() => result.current.markTaskCompleted(4))
+      await tick(5_000)
+      expect(result.current.user).toBeNull()
+      expect(save).not.toHaveBeenCalled()
+      api.me.mockResolvedValue({ user: { email: 'a@example.com' } })
+      await tick(30_000)
+      expect(result.current.progress.completedTaskIds).toEqual([1, 4])
+      expect(renders.filter(({ email, ids }) => email && !ids.includes(4))).toEqual([])
+      expect(save.mock.calls.every(([, email]) => email === 'a@example.com')).toBe(true)
+      expect(save.mock.lastCall[0].completedTaskIds).toEqual([1, 4])
+    })
+
+    it('keeps it for a student whose session has ended and who signs in again', async () => {
+      const { result } = renderHook(usePage, { wrapper })
+      await tick(0)
+      act(() => result.current.markTaskCompleted(4))
+      api.me.mockRejectedValue(Object.assign(new Error('Unauthorized'), { status: 401 }))
+      await tick(30_000)
+      expect(localStorage.getItem('adalazamat.session')).toBeNull()
+      act(() => result.current.markTaskCompleted(5)) // done signed out: nobody's
+      api.login.mockResolvedValue({ token: 'a2', user: { email: 'a@example.com' } })
+      await act(() => result.current.login('a@example.com', 'demo-pass-123'))
+      await tick(0)
+      expect(result.current.progress.completedTaskIds).toEqual([1, 4])
+      expect(save.mock.lastCall[0].completedTaskIds).toEqual([1, 4])
+    })
+
+    it('never gives it to another student who signs in', async () => {
+      const { result } = renderHook(usePage, { wrapper })
+      await tick(0)
+      act(() => result.current.markTaskCompleted(4))
+      await act(() => result.current.login('b@example.com', 'demo-pass-123'))
+      await tick(60_000)
+      expect(result.current.progress.completedTaskIds).toEqual([1])
+      expect(renders.filter(({ email, ids }) => email && ids.includes(4))).toEqual([])
+      expect(save.mock.calls.filter(([body]) => body.completedTaskIds.includes(4))).toEqual([])
+    })
+
+    it('does not take a task for a student who signed in in another tab meanwhile', async () => {
+      const { result } = renderHook(usePage, { wrapper })
+      await tick(0)
+      session('b')
+      act(() => result.current.markTaskCompleted(4))
+      await act(() => result.current.login('b@example.com', 'demo-pass-123'))
+      await tick(0)
+      expect(result.current.progress.completedTaskIds).toEqual([1])
+    })
+
+    it('confirms the student also after the same student signed in again in another tab', async () => {
+      const { result } = renderHook(usePage, { wrapper })
+      await tick(0)
+      act(() => result.current.markTaskCompleted(4))
+      localStorage.setItem('adalazamat.session', JSON.stringify({ email: 'a@example.com', serverToken: 'a2' }))
+      api.me.mockResolvedValue({ user: { email: 'a@example.com' } })
+      await tick(30_000)
+      expect(result.current.user?.email).toBe('a@example.com')
+      expect(save.mock.lastCall?.[0].completedTaskIds).toEqual([1, 4])
+    })
+  })
+
+  it('keeps a task whose save was refused because the session had ended until the same student signs in again', async () => {
+    vi.spyOn(api, 'getProgress').mockResolvedValue({ ...nothing, completedTaskIds: [1] })
+    const save = vi.spyOn(api, 'saveProgress').mockImplementationOnce(async () => {
+      localStorage.clear()
+      window.dispatchEvent(new CustomEvent('adalazamat:unauthorized'))
+      throw Object.assign(new Error('Unauthorized'), { status: 401 })
+    }).mockResolvedValue({ ok: true })
+    const { result } = renderHook(() => ({ ...useAuth(), ...useProgress() }), { wrapper })
+    await tick(0)
+    act(() => result.current.markTaskCompleted(4))
+    await tick(0)
+    expect(result.current.user).toBeNull()
+    expect(result.current.progress.completedTaskIds).toEqual([])
+    api.login.mockResolvedValue({ token: 'a2', user: { email: 'a@example.com' } })
+    await act(() => result.current.login('a@example.com', 'demo-pass-123'))
+    await tick(0)
+    expect(result.current.progress.completedTaskIds).toEqual([1, 4])
+    expect(save.mock.lastCall).toEqual([expect.objectContaining({ completedTaskIds: [1, 4] }), 'a@example.com'])
+  })
+
   describe('in two tabs', () => {
     const notify = () => act(() => { window.dispatchEvent(new StorageEvent('storage')) })
     let requests
