@@ -2,12 +2,18 @@
 
 ## Shared computers and the sign-in limit (2026-12-31, in a draft PR)
 
-- Progress belongs to one student: it starts empty when another student signs in, also without signing out first,
-  and is saved only after the own progress has loaded. A failed load is repeated with a growing delay; what the
-  student does while waiting is added afterwards, and lost if the page is closed before the load works.
-- Tabs share one session, so a tab signs out when another tab ends it or another student signs in there.
-- The sign-in limit counts only failed attempts per address: 30 in five minutes. Unchanged: ten wrong passwords a
-  minute per account and address, 120 sign-ups and sign-ins a minute per address.
+- Progress belongs to one student: it starts empty when another student signs in, also without signing out first.
+  A failed load is repeated with a growing delay. Tasks done before the load are saved at once, without the last
+  path; the server adds them to the saved ones. While the server is unreachable they are only in the open page.
+- Progress, test attempts and certificates are requested only while the saved session belongs to the student on
+  the page. Tabs share one session, so a tab signs out when another tab ends it or another student signs in there,
+  and signs in again when the same student returns.
+- New: a limit of 30 failed sign-ins in five minutes per address. Once it is reached, right passwords from that
+  address wait too, up to five minutes. Right passwords do not use it up, also when the page was closed before the
+  answer. Behind a proxy `TRUST_PROXY` must be set, or all visitors share this limit. Unchanged: ten wrong
+  passwords a minute per account and address, 120 sign-ups and sign-ins a minute per address.
+- Left as it is: a task done after a reload before the server has confirmed the session is not kept; a student who
+  signs in while another one is still signed in lands on that student's last page.
 
 Checks run on Linux with Node 22: `npm run lint`, `npm test`, `npm run build`. Not checked in a real browser.
 
