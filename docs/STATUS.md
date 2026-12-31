@@ -1,6 +1,17 @@
 # Status
 
-## Second round of fixes (2026-12-31, in a draft PR)
+## Shared computers and the sign-in limit (2026-12-31, in a draft PR)
+
+- Progress belongs to one student: it starts empty when another student signs in, also without signing out first,
+  and is saved only after the own progress has loaded. A failed load is repeated with a growing delay; what the
+  student does while waiting is added afterwards, and lost if the page is closed before the load works.
+- Tabs share one session, so a tab signs out when another tab ends it or another student signs in there.
+- The sign-in limit counts only failed attempts per address: 30 in five minutes. Unchanged: ten wrong passwords a
+  minute per account and address, 120 sign-ups and sign-ins a minute per address.
+
+Checks run on Linux with Node 22: `npm run lint`, `npm test`, `npm run build`. Not checked in a real browser.
+
+## Second round of fixes (2026-12-31)
 
 - #3: the plain certificate page, used when the template cannot be filled in, also shrinks a long name to fit.
 - #7: pm2 starts only the API. `adal-web` served the client without the `/api` proxy, so with the default build
