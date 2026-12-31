@@ -51,6 +51,30 @@ describe('AuthProvider when the server is unreachable', () => {
   })
 })
 
+describe('what AuthProvider keeps in the browser', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.restoreAllMocks()
+  })
+
+  it.each(['register', 'login'])('only the session after %s', async (action) => {
+    vi.spyOn(api, action).mockResolvedValue({ token: 't', user: { email: 'a@example.com' } })
+    const { result } = renderHook(() => useAuth(), { wrapper })
+    await act(async () => { await result.current[action]('a@example.com', 'demo-pass-123') })
+    expect({ ...localStorage }).toEqual({ 'adalazamat.session': JSON.stringify({ email: 'a@example.com', serverToken: 't' }) })
+  })
+
+  it('removes an account saved by an earlier version, and nothing else', async () => {
+    const progress = JSON.stringify({ 'a@example.com': { completedTaskIds: [1] } })
+    localStorage.setItem('adalazamat.users', JSON.stringify({ 'a@example.com': { email: 'a@example.com' } }))
+    localStorage.setItem('adalazamat.session', JSON.stringify({ email: 'a@example.com', serverToken: null }))
+    localStorage.setItem('adalazamat.progress', progress)
+    const { result } = renderHook(() => useAuth(), { wrapper })
+    expect(result.current.user).toBeNull()
+    expect({ ...localStorage }).toEqual({ 'adalazamat.progress': progress })
+  })
+})
+
 describe('AuthProvider with a saved session', () => {
   const token = () => JSON.parse(localStorage.getItem('adalazamat.session'))?.serverToken
   const tick = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))

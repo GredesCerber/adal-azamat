@@ -7,6 +7,9 @@
 - #4: ten wrong passwords a minute per account and address; 120 sign-ups and sign-ins a minute per address.
 - #5: only 401 and 404 end a saved session; after another failure the profile request is repeated.
 - #6: sign-up and sign-in during an outage ask to try again later; no browser-only account is created.
+- The browser keeps only the session. An account left there by an earlier version is removed on the next
+  visit, and that student signs up on the server. Tasks done in such an account never reached the server;
+  the progress record of the first versions (`adalazamat.progress`) stays in the browser, unused.
 - #7: growing delay after a failed progress save; progress updates run one at a time; options shown
   rotated by the question number; no live region around the page.
 

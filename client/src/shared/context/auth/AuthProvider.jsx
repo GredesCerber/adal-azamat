@@ -7,26 +7,8 @@ const USERS_KEY = STORAGE_KEYS.USERS
 const SESSION_KEY = STORAGE_KEYS.SESSION
 const PROGRESS_KEY = STORAGE_KEYS.PROGRESS
 
-function loadUsers() {
-  try { const raw = localStorage.getItem(USERS_KEY); return raw ? JSON.parse(raw) : {} } catch { return {} }
-}
-function saveSession(email, serverToken = null) { localStorage.setItem(SESSION_KEY, JSON.stringify({ email, serverToken })) }
+function saveSession(email, serverToken) { localStorage.setItem(SESSION_KEY, JSON.stringify({ email, serverToken })) }
 function loadSession() { try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null } catch { return null } }
-
-// Accounts are created only on the server. Earlier versions also made browser-only ones; they still
-// open while the server is unreachable. A refusal (4xx) always has to reach the user.
-const isRefusal = (e) => e?.status >= 400 && e.status < 500
-
-// Same shape as a refusal from the API, so the pages translate both by code.
-const refusal = (code) => Object.assign(new Error(code), { status: 400, data: { code } })
-
-async function sha256(text) {
-  if (window.crypto?.subtle) {
-    const enc = new TextEncoder(); const data = enc.encode(text); const hash = await window.crypto.subtle.digest('SHA-256', data)
-    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('')
-  }
-  return `sha256_${btoa(unescape(encodeURIComponent(text)))}`
-}
 
 const AuthContext = createContext({ user: null, registering: false, loggingIn: false, register: async () => {}, login: async () => {}, logout: () => {} })
 
@@ -54,6 +36,9 @@ export function AuthProvider({ children }) {
   const [loggingIn, setLoggingIn] = useState(false)
 
   useEffect(() => {
+    // Accounts live only on the server. Earlier versions could also keep one in the browser:
+    // its record and its session, which has no token, are removed.
+    try { localStorage.removeItem(USERS_KEY) } catch { /* storage blocked */ }
     const session = loadSession(); if (!session) return
     if (session.serverToken) {
       let timer
@@ -71,7 +56,7 @@ export function AuthProvider({ children }) {
       restore(1000)
       return () => { stopped = true; clearTimeout(timer) }
     }
-    if (session?.email) { const users = loadUsers(); const u = users[session.email]; if (u) setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic }) }
+    localStorage.removeItem(SESSION_KEY)
   }, [])
 
   useEffect(() => {
@@ -96,18 +81,10 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password) => {
     setLoggingIn(true)
     try {
-      try {
-        const { token, user: serverUser } = await api.login({ email: email.trim().toLowerCase(), password })
-        saveSession(serverUser.email, token)
-        setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
-        mergeAnonymousProgress(serverUser.email)
-        return { ok: true }
-      } catch (e) { if (isRefusal(e) || !loadUsers()[email.trim().toLowerCase()]) throw e }
-  email = email.trim().toLowerCase(); const u = loadUsers()[email]
-  const hash = await sha256(password + ':' + u.salt); if (hash !== u.hash) throw refusal('BAD_CREDENTIALS')
-      saveSession(email, null)
-      setUser({ email: u.email, fullName: u.fullName, firstName: u.firstName, lastName: u.lastName, patronymic: u.patronymic })
-      mergeAnonymousProgress(email)
+      const { token, user: serverUser } = await api.login({ email: email.trim().toLowerCase(), password })
+      saveSession(serverUser.email, token)
+      setUser({ email: serverUser.email, fullName: serverUser.fullName, firstName: serverUser.firstName, lastName: serverUser.lastName, patronymic: serverUser.patronymic })
+      mergeAnonymousProgress(serverUser.email)
       return { ok: true }
     } catch (e) { return { ok: false, errorKey: errorKey(e) } } finally { setLoggingIn(false) }
   }, [])
