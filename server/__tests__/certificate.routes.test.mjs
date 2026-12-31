@@ -100,4 +100,33 @@ describe('Certificate routes', () => {
       drawText.mockRestore()
     }
   })
+
+  it.each(['ru', 'kk', 'en'])('keeps every line on the page, however long (%s)', async (lang) => {
+    const longEmail = `${'w'.repeat(242)}@example.com`
+    await prisma.user.create({ data: { id: 'u2', email: longEmail, hash: 'x' } })
+    await updateProgress(longEmail, { completedTaskIds: ['t1','t2','t3'], passedTestKeys: Object.keys(QUESTION_KEYS) })
+    const longToken = jwt.sign({ id: 'u2', email: longEmail }, secret, { expiresIn: '1h' })
+    const drawText = vi.spyOn(PDFPage.prototype, 'drawText')
+    try {
+      // 24 letters, 65 letters and the longest name that sign-up accepts.
+      for (const [lastName, firstName, patronymic] of [['Щ'.repeat(12), 'Щ'.repeat(12), null], ['Щ'.repeat(30), 'Щ'.repeat(20), 'Щ'.repeat(15)], ['Щ'.repeat(100), 'Щ'.repeat(100), 'Щ'.repeat(100)]]) {
+        await prisma.user.update({ where: { id: 'u2' }, data: { lastName, firstName, patronymic } })
+        for (const route of ['certificate', 'certificate/preview']) {
+          drawText.mockClear()
+          await request(app).get(`/api/${route}?lang=${lang}`).set('Authorization', `Bearer ${longToken}`)
+          const lines = drawText.mock.calls.slice(0, 4).map(([text, { x, size, font }]) => ({ text, from: x, to: x + font.widthOfTextAtSize(text, size) }))
+          expect(lines[0].text).toContain(lastName)
+          expect(lines[3].text).toBe(longEmail)
+          // The gold rule takes x = 332 to 753; the page is 842 wide.
+          for (const { from, to } of lines.slice(0, 2)) {
+            expect(from).toBeGreaterThanOrEqual(332)
+            expect(to).toBeLessThanOrEqual(754)
+          }
+          for (const { to } of lines) expect(to).toBeLessThan(830)
+        }
+      }
+    } finally {
+      drawText.mockRestore()
+    }
+  })
 })

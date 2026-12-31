@@ -10,11 +10,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // The template's page box starts at y = 8.58, so y = 240 is 231 pt above the bottom edge of the page.
 // centerX is the middle of the headings and of the gold rule.
+// Text shrinks down to min to fit maxWidth, and below min only to fit limit: the length of the gold
+// rule, or the space up to the edge of the page.
 const CERT_COORDS = {
-  name:   { centerX: 543, y: 260, size: 24, min: 16, maxWidth: 210 },
-  status: { centerX: 543, y: 240, size: 12, min: 10, maxWidth: 210 },
-  date:   { x: 390, y: 125, size: 12, min: 10, maxWidth: 100 },
-  email:  { x: 610, y: 125, size: 11, min: 9,  maxWidth: 120 },
+  name:   { centerX: 543, y: 260, size: 24, min: 16, maxWidth: 210, limit: 420 },
+  status: { centerX: 543, y: 240, size: 12, min: 10, maxWidth: 210, limit: 420 },
+  date:   { x: 390, y: 125, size: 12, min: 10, maxWidth: 100, limit: 180 },
+  email:  { x: 610, y: 125, size: 11, min: 9,  maxWidth: 120, limit: 210 },
 }
 
 let templateErrorLogged = false
@@ -84,10 +86,11 @@ async function tryGenerateFromTemplate({ fullName, email, statusLine, locale }) 
 
     function drawAuto({ text, cfg }) {
       if (!text) return
-      const { x, centerX, y, size, min, maxWidth } = cfg
+      const { x, centerX, y, size, min, maxWidth, limit } = cfg
       let fontSize = size
       const measure = (s) => font.widthOfTextAtSize(s, fontSize)
       while (maxWidth && measure(text) > maxWidth && fontSize > (min || 8)) fontSize -= 0.5
+      fontSize *= Math.min(1, limit / measure(text))
       page.drawText(text, { x: x ?? centerX - measure(text) / 2, y, size: fontSize, font })
     }
     const dateStr = new Date().toLocaleDateString(locale)
